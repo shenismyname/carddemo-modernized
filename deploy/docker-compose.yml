@@ -64,6 +64,7 @@ services:
     container_name: carddemo-reporting-api
     environment:
       ASPNETCORE_URLS: http://+:5006
+      Urls: http://+:5006
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=carddemo_reporting;Username=${POSTGRES_USER:-carddemo};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in deploy/.env}
       RabbitMq__Host: rabbitmq
