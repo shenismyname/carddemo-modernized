@@ -28,10 +28,13 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
+        var cardAcctByNum = new Dictionary<string, long>(StringComparer.Ordinal);
+
         foreach (var src in dataset.Cards)
         {
-            var exists = await db.Cards.AnyAsync(c => c.CardNum == src.CardNum, cancellationToken);
-            if (!exists)
+            var existingCard = await db.Cards.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.CardNum == src.CardNum, cancellationToken);
+            if (existingCard is null)
             {
                 db.Cards.Add(new Card.Api.Entities.Card
                 {
@@ -42,6 +45,7 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
                     ExpirationDate = src.ExpirationDate,
                     ActiveStatus = src.ActiveStatus
                 });
+                cardAcctByNum[src.CardNum] = src.AcctId;
 
                 if (options.ProjectionMode == SeedProjectionMode.Outbox)
                 {
@@ -56,10 +60,19 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
                     });
                 }
             }
+            else
+            {
+                cardAcctByNum[src.CardNum] = existingCard.AcctId;
+            }
         }
 
         foreach (var src in dataset.CardXrefs)
         {
+            if (cardAcctByNum.TryGetValue(src.CardNum, out var actualAcctId) && actualAcctId != src.AcctId)
+            {
+                continue;
+            }
+
             var exists = await db.CardXrefs.AnyAsync(x => x.CardNum == src.CardNum, cancellationToken);
             if (!exists)
             {
