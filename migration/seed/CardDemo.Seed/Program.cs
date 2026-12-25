@@ -19,7 +19,10 @@ var builder = Host.CreateApplicationBuilder(args);
 var options = new SeedDataOptions();
 builder.Configuration.GetSection(SeedDataOptions.SectionName).Bind(options);
 
-var environmentName = builder.Environment.EnvironmentName;
+var environmentName = SeedDataOptions.ResolveEffectiveEnvironmentName(
+    builder.Environment.EnvironmentName,
+    Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+    Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"));
 if (args.Contains("--enabled", StringComparer.OrdinalIgnoreCase))
 {
     options.Enabled = true;

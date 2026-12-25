@@ -266,6 +266,20 @@ public sealed class SeedDataTests
     }
 
     [Fact]
+    public void ResolveEffectiveEnvironmentName_WhenEitherEnvVarIsProduction_ReturnsProduction()
+    {
+        Assert.Equal(
+            "Production",
+            SeedDataOptions.ResolveEffectiveEnvironmentName("Development", "Production", "Development"));
+        Assert.Equal(
+            "Production",
+            SeedDataOptions.ResolveEffectiveEnvironmentName("Development", "Development", "Production"));
+        Assert.Equal(
+            "Development",
+            SeedDataOptions.ResolveEffectiveEnvironmentName("Development", "Development", "Development"));
+    }
+
+    [Fact]
     public async Task SeedData_WhenRunTwice_IsIdempotentWithUnchangedRowCounts()
     {
         using var fixture = new SeedTestFixture();
@@ -307,7 +321,7 @@ public sealed class SeedDataTests
         var seededPayment = dataset.Payments[0];
         fixture.PaymentDb.Payments.Add(new Payment.Api.Entities.Payment
         {
-            PaymentId = "PAY_API_EXISTING",
+            PaymentId = Guid.NewGuid(),
             AcctId = seededPayment.AcctId,
             Amount = 99.99m,
             TranId = seededPayment.TranId,

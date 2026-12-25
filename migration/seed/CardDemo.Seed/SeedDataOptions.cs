@@ -19,4 +19,19 @@ public sealed class SeedDataOptions
 
     public static bool IsProductionEnvironment(string? environmentName) =>
         string.Equals(environmentName?.Trim(), "Production", StringComparison.OrdinalIgnoreCase);
+
+    public static string ResolveEffectiveEnvironmentName(
+        string? hostEnvironmentName,
+        string? aspNetCoreEnvironment,
+        string? dotnetEnvironment)
+    {
+        if (IsProductionEnvironment(hostEnvironmentName) ||
+            IsProductionEnvironment(aspNetCoreEnvironment) ||
+            IsProductionEnvironment(dotnetEnvironment))
+        {
+            return "Production";
+        }
+
+        return hostEnvironmentName ?? dotnetEnvironment ?? aspNetCoreEnvironment ?? string.Empty;
+    }
 }
