@@ -67,7 +67,7 @@ public sealed record CreateTransactionRequest(
     int CatCd,
     string Source,
     string Description,
-    decimal Amt,
+    decimal? Amt,
     long? MerchantId,
     string? MerchantName,
     string? MerchantCity,
@@ -167,7 +167,11 @@ public static class TransactionValidator
             errors["description"] = ["Transaction description is required and must be at most 100 characters."];
         }
 
-        if (request.Amt < MinAmount || request.Amt > MaxAmount)
+        if (!request.Amt.HasValue)
+        {
+            errors["amt"] = ["Transaction amount is required."];
+        }
+        else if (request.Amt.Value < MinAmount || request.Amt.Value > MaxAmount)
         {
             errors["amt"] = [$"Transaction amount must be between {MinAmount:F2} and {MaxAmount:F2}."];
         }

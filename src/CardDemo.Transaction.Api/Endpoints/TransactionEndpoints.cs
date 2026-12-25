@@ -232,7 +232,7 @@ public static class TransactionEndpoints
         }
 
         var now = DateTimeOffset.UtcNow;
-        var amount = TransactionValidator.RoundMoney(request.Amt);
+        var amount = TransactionValidator.RoundMoney(request.Amt!.Value);
 
         var entity = new Entities.Transaction
         {

@@ -240,6 +240,18 @@ public sealed class TransactionEndpointsTests
         var unknownCat = await client.PostAsJsonAsync("/api/transactions", validBase with { CatCd = 999 });
         Assert.Equal(HttpStatusCode.BadRequest, unknownCat.StatusCode);
 
+        // Missing amt -> 400 (must not silently post 0)
+        var missingAmt = await client.PostAsJsonAsync("/api/transactions", new
+        {
+            cardNum,
+            acctId,
+            typeCd = "01",
+            catCd = 1,
+            source = "POS",
+            description = "Missing amount"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingAmt.StatusCode);
+
         // Valid creation succeeds -> 201, duplicate tranId -> 409
         var okResp = await client.PostAsJsonAsync("/api/transactions", validBase);
         Assert.Equal(HttpStatusCode.Created, okResp.StatusCode);
