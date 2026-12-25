@@ -77,6 +77,23 @@ public sealed class ReportingConsumersTests
         var deletedUser = await db.DimUsers.SingleAsync(u => u.UserId == "USER0002");
         Assert.True(deletedUser.IsDeleted);
         Assert.Equal(earlierDeliveredDeleteEvt.OccurredAt, deletedUser.UpdatedAt);
+
+        // Newer update on a recreated user arriving before create clears IsDeleted
+        var recreatedUpdateEvt = new IdentityUserUpdated("USER0002", "Recreated", "User", 'U')
+        {
+            OccurredAt = new DateTimeOffset(2026, 6, 1, 13, 0, 0, TimeSpan.Zero)
+        };
+        var recreatedCreateEvt = new IdentityUserCreated("USER0002", "Recreated", "Init", 'U')
+        {
+            OccurredAt = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero)
+        };
+
+        await updatedConsumer.Consume(CreateConsumeContext(recreatedUpdateEvt));
+        await createdConsumer.Consume(CreateConsumeContext(recreatedCreateEvt));
+
+        var recreatedUser = await db.DimUsers.SingleAsync(u => u.UserId == "USER0002");
+        Assert.False(recreatedUser.IsDeleted);
+        Assert.Equal("User", recreatedUser.LastName);
     }
 
     [Fact]

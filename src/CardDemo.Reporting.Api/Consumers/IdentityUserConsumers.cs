@@ -102,6 +102,7 @@ public sealed class IdentityUserUpdatedConsumer(
             user.FirstName = evt.FirstName.Trim();
             user.LastName = evt.LastName.Trim();
             user.UserType = char.ToUpperInvariant(evt.UserType);
+            user.IsDeleted = false;
             user.UpdatedAt = occurredAt;
         }
 
