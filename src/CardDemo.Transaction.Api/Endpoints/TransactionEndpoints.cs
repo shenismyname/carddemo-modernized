@@ -258,29 +258,38 @@ public static class TransactionEndpoints
 
         db.Transactions.Add(entity);
 
-        // Matches legacy CBTRN02C 2700-UPDATE-TCATBAL: upsert (acct_id, type_cd, cat_cd) balance.
-        var catBal = isRelational
-            ? await db.TranCatBalances
-                .FromSqlInterpolated(
-                    $"SELECT * FROM tran_cat_bal WHERE acct_id = {projection.AcctId} AND type_cd = {normalizedType} AND cat_cd = {request.CatCd} FOR UPDATE")
-                .FirstOrDefaultAsync(ct)
-            : await db.TranCatBalances.FirstOrDefaultAsync(
-                b => b.AcctId == projection.AcctId && b.TypeCd == normalizedType && b.CatCd == request.CatCd,
-                ct);
-
-        if (catBal is null)
+        // Matches legacy CBTRN02C 2700-UPDATE-TCATBAL: atomic upsert of (acct_id, type_cd, cat_cd) balance.
+        if (isRelational)
         {
-            db.TranCatBalances.Add(new TranCatBal
-            {
-                AcctId = projection.AcctId,
-                TypeCd = normalizedType,
-                CatCd = request.CatCd,
-                Balance = amount
-            });
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO tran_cat_bal (acct_id, type_cd, cat_cd, balance)
+                VALUES ({projection.AcctId}, {normalizedType}, {request.CatCd}, {amount})
+                ON CONFLICT (acct_id, type_cd, cat_cd)
+                DO UPDATE SET balance = ROUND(tran_cat_bal.balance + EXCLUDED.balance, 2)
+                """,
+                ct);
         }
         else
         {
-            catBal.Balance = TransactionValidator.RoundMoney(catBal.Balance + amount);
+            var catBal = await db.TranCatBalances.FirstOrDefaultAsync(
+                b => b.AcctId == projection.AcctId && b.TypeCd == normalizedType && b.CatCd == request.CatCd,
+                ct);
+
+            if (catBal is null)
+            {
+                db.TranCatBalances.Add(new TranCatBal
+                {
+                    AcctId = projection.AcctId,
+                    TypeCd = normalizedType,
+                    CatCd = request.CatCd,
+                    Balance = amount
+                });
+            }
+            else
+            {
+                catBal.Balance = TransactionValidator.RoundMoney(catBal.Balance + amount);
+            }
         }
 
         db.EnqueueOutbox(TransactionResponse.ToPostedEvent(entity, projection.AcctId));
