@@ -23,7 +23,13 @@ import { StatusMessageService } from '../../core/services/status-message.service
           <label for="userId">User ID (max 8 chars)</label>
           <input id="userId" type="text" formControlName="userId" maxlength="8" [readonly]="isEditMode()" />
           @if (form.controls.userId.touched && form.controls.userId.invalid) {
-            <span class="field-error">User ID is required (max 8 characters).</span>
+            <span class="field-error">
+              @if (form.controls.userId.errors?.['pattern']) {
+                User ID may contain only letters, digits, underscores, and hyphens.
+              } @else {
+                User ID is required (max 8 characters).
+              }
+            </span>
           }
         </div>
 
