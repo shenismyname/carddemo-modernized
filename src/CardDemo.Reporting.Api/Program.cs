@@ -5,6 +5,7 @@ using CardDemo.BuildingBlocks.Messaging;
 using CardDemo.Reporting.Api.Consumers;
 using CardDemo.Reporting.Api.Data;
 using CardDemo.Reporting.Api.Endpoints;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +18,7 @@ builder.Services.AddScoped<IInboxStore, EfInboxStore<ReportingDbContext>>();
 builder.Services.AddCardDemoRedisCache(builder.Configuration);
 builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
+    bus.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter("reporting", includeNamespace: false));
     bus.AddConsumer<IdentityUserCreatedConsumer>();
     bus.AddConsumer<IdentityUserUpdatedConsumer>();
     bus.AddConsumer<IdentityUserDeletedConsumer>();
