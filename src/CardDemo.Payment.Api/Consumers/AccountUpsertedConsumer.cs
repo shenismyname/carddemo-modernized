@@ -1,7 +1,6 @@
 using CardDemo.BuildingBlocks.Inbox;
 using CardDemo.Contracts.Events;
 using CardDemo.Payment.Api.Data;
-using CardDemo.Payment.Api.Dtos;
 using CardDemo.Payment.Api.Entities;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -29,10 +28,6 @@ public sealed class AccountUpsertedConsumer(
             return;
         }
 
-        var normalizedStatus = char.ToUpperInvariant(evt.Status);
-        var roundedBal = PaymentValidator.RoundMoney(evt.CurrBal);
-        var evtPaymentTranId = string.IsNullOrWhiteSpace(evt.LastPaymentTranId) ? null : evt.LastPaymentTranId.Trim();
-
         var projection = isRelational
             ? await db.AccountProjections
                 .FromSqlInterpolated($"SELECT * FROM account_projection WHERE acct_id = {evt.AcctId} FOR UPDATE")
@@ -41,42 +36,9 @@ public sealed class AccountUpsertedConsumer(
 
         if (projection is null)
         {
-            db.AccountProjections.Add(new AccountProjection
-            {
-                AcctId = evt.AcctId,
-                Status = normalizedStatus,
-                CurrBal = roundedBal,
-                LastEventOccurredAt = evt.OccurredAt
-            });
+            db.AccountProjections.Add(AccountProjection.FromEvent(evt));
         }
-        else if (!string.IsNullOrWhiteSpace(projection.PendingPaymentTranId) &&
-                 string.Equals(evtPaymentTranId, projection.PendingPaymentTranId.Trim(), StringComparison.Ordinal))
-        {
-            var confirmedPendingAmount = projection.PendingPaymentAmount;
-            projection.PendingPaymentTranId = null;
-            projection.PendingPaymentAmount = 0m;
-
-            if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
-            {
-                projection.Status = normalizedStatus;
-                projection.CurrBal = roundedBal;
-                projection.LastEventOccurredAt = evt.OccurredAt;
-            }
-            else
-            {
-                // A newer AccountUpserted already included this payment's deduction while we had subtracted it locally.
-                projection.CurrBal = PaymentValidator.RoundMoney(projection.CurrBal + confirmedPendingAmount);
-            }
-        }
-        else if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
-        {
-            projection.Status = normalizedStatus;
-            projection.CurrBal = !string.IsNullOrWhiteSpace(projection.PendingPaymentTranId)
-                ? PaymentValidator.RoundMoney(roundedBal - projection.PendingPaymentAmount)
-                : roundedBal;
-            projection.LastEventOccurredAt = evt.OccurredAt;
-        }
-        else
+        else if (!projection.Apply(evt))
         {
             logger.LogDebug(
                 "Ignoring out-of-order account.account.upserted event {EventId} ({OccurredAt}) for account {AcctId}; latest applied is {Latest}.",
@@ -84,6 +46,20 @@ public sealed class AccountUpsertedConsumer(
                 evt.OccurredAt,
                 evt.AcctId,
                 projection.LastEventOccurredAt);
+        }
+
+        var evtPaymentTranId = string.IsNullOrWhiteSpace(evt.LastPaymentTranId) ? null : evt.LastPaymentTranId.Trim();
+        if (evtPaymentTranId is not null)
+        {
+            var pendingPayment = await db.Payments.FirstOrDefaultAsync(
+                p => p.AcctId == evt.AcctId &&
+                     p.TranId == evtPaymentTranId &&
+                     p.Status == PaymentStatus.Pending,
+                ct);
+            if (pendingPayment is not null)
+            {
+                pendingPayment.Status = PaymentStatus.Confirmed;
+            }
         }
 
         await db.SaveChangesAsync(ct);

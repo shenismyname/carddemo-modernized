@@ -24,12 +24,12 @@ public sealed class PaymentEndpointsTests
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-        db.AccountProjections.Add(new AccountProjection
-        {
-            AcctId = acctId,
-            Status = status,
-            CurrBal = currBal
-        });
+        db.AccountProjections.Add(AccountProjection.FromEvent(new AccountUpserted(
+            AcctId: acctId,
+            Status: status,
+            CurrBal: currBal,
+            CreditLimit: 5000.00m,
+            GroupId: "GRP1")));
         await db.SaveChangesAsync();
     }
 
@@ -47,7 +47,7 @@ public sealed class PaymentEndpointsTests
     }
 
     [Fact]
-    public async Task PostPayment_PaysFullBalance_PersistsPayment_UpdatesProjection_AndEnqueuesOutbox()
+    public async Task PostPayment_PaysFullBalance_PersistsPendingPayment_DoesNotMutateProjection_AndEnqueuesOutbox()
     {
         await using var factory = new PaymentApiFactory();
         using var client = factory.CreateAuthenticatedClient(userId: "USER0001", role: CardDemoRoles.User);
@@ -64,6 +64,7 @@ public sealed class PaymentEndpointsTests
         Assert.Equal(acctId, created.AcctId);
         Assert.Equal(345.67m, created.Amount);
         Assert.Equal(16, created.TranId.Length);
+        Assert.Equal(PaymentStatus.Pending, created.Status);
         Assert.Equal(TimeSpan.Zero, created.PaidTs.Offset);
         Assert.Equal($"/api/payments/{created.PaymentId}", resp.Headers.Location?.OriginalString);
 
@@ -76,9 +77,11 @@ public sealed class PaymentEndpointsTests
             Assert.Equal(acctId, persisted.AcctId);
             Assert.Equal(345.67m, persisted.Amount);
             Assert.Equal(created.TranId, persisted.TranId);
+            Assert.Equal(PaymentStatus.Pending, persisted.Status);
 
+            // Projection is strictly read-only from account.account.upserted
             var projection = await db.AccountProjections.SingleAsync(p => p.AcctId == acctId);
-            Assert.Equal(0.00m, projection.CurrBal);
+            Assert.Equal(345.67m, projection.CurrBal);
 
             var outbox = await db.OutboxMessages.SingleAsync();
             Assert.Equal("payment.billpaid", outbox.EventType);
@@ -96,10 +99,11 @@ public sealed class PaymentEndpointsTests
         var fetched = await getResp.Content.ReadFromJsonAsync<PaymentResponse>(JsonOptions);
         Assert.NotNull(fetched);
         Assert.Equal(created.PaymentId, fetched.PaymentId);
+        Assert.Equal(PaymentStatus.Pending, fetched.Status);
 
-        // Second immediate payment attempt is rejected with 400 (balance is now 0)
+        // Second immediate payment attempt while prior payment is PENDING is rejected with 409 Conflict
         var secondResp = await client.PostAsJsonAsync("/api/payments", new CreatePaymentRequest(acctId));
-        Assert.Equal(HttpStatusCode.BadRequest, secondResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, secondResp.StatusCode);
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -168,28 +172,31 @@ public sealed class PaymentEndpointsTests
         {
             var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
             db.Payments.AddRange(
-                new Entities.Payment
+                new Api.Entities.Payment
                 {
                     PaymentId = Guid.NewGuid(),
                     AcctId = 10000000001L,
                     Amount = 100.00m,
                     TranId = "PAY0000000000001",
+                    Status = PaymentStatus.Confirmed,
                     PaidTs = baseTs
                 },
-                new Entities.Payment
+                new Api.Entities.Payment
                 {
                     PaymentId = Guid.NewGuid(),
                     AcctId = 10000000002L,
                     Amount = 200.00m,
                     TranId = "PAY0000000000002",
+                    Status = PaymentStatus.Confirmed,
                     PaidTs = baseTs.AddMinutes(10)
                 },
-                new Entities.Payment
+                new Api.Entities.Payment
                 {
                     PaymentId = Guid.NewGuid(),
                     AcctId = 10000000001L,
                     Amount = 300.00m,
                     TranId = "PAY0000000000003",
+                    Status = PaymentStatus.Confirmed,
                     PaidTs = baseTs.AddMinutes(20)
                 });
             await db.SaveChangesAsync();
@@ -223,34 +230,34 @@ public sealed class PaymentEndpointsTests
     }
 
     [Fact]
-    public async Task PostPayment_WhenPreviousPaymentStillPendingConfirmation_Returns409Conflict()
+    public async Task PostPayment_WhenPreviousPaymentConfirmed_AllowsNewPaymentForNewBalance()
     {
         await using var factory = new PaymentApiFactory();
         using var client = factory.CreateAuthenticatedClient();
 
         const long acctId = 10000000009L;
+        await SeedAccountProjectionAsync(factory, acctId, 75.00m);
+
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-            db.AccountProjections.Add(new AccountProjection
+            db.Payments.Add(new Api.Entities.Payment
             {
+                PaymentId = Guid.NewGuid(),
                 AcctId = acctId,
-                Status = 'Y',
-                CurrBal = 25.00m,
-                PendingPaymentTranId = "PAY0000000000001",
-                PendingPaymentAmount = 500.00m
+                Amount = 500.00m,
+                TranId = "PAY0000000000001",
+                Status = PaymentStatus.Confirmed,
+                PaidTs = DateTimeOffset.UtcNow.AddMinutes(-5)
             });
             await db.SaveChangesAsync();
         }
 
         var resp = await client.PostAsJsonAsync("/api/payments", new CreatePaymentRequest(acctId));
-        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
-
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-            Assert.Empty(await db.Payments.ToListAsync());
-            Assert.Empty(await db.OutboxMessages.ToListAsync());
-        }
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var created = await resp.Content.ReadFromJsonAsync<PaymentResponse>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(75.00m, created.Amount);
+        Assert.Equal(PaymentStatus.Pending, created.Status);
     }
 }

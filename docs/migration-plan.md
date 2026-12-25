@@ -56,19 +56,20 @@ Every event carries the following envelope fields:
 | `identity.user.updated` | Identity | Reporting | `userId`, `firstName`, `lastName`, `userType` |
 | `identity.user.deleted` | Identity | Reporting | `userId` |
 | `account.customer.upserted` | Account | Card, Transaction, Reporting | `custId`, names, `addr*`, `ssn` (masked), `ficoScore` |
-| `account.account.upserted` | Account | Card, Transaction, Payment, Reporting | `acctId`, `status`, `currBal`, `creditLimit`, `groupId` |
+| `account.account.upserted` | Account | Card, Transaction, Payment, Reporting | `acctId`, `status`, `currBal`, `creditLimit`, `groupId`, `lastPaymentTranId?` |
 | `card.card.upserted` | Card | Transaction, Reporting | `cardNum`, `acctId`, `embossedName`, `expDate`, `status` |
 | `card.xref.upserted` | Card | Transaction, Reporting | `cardNum`, `custId`, `acctId` |
-| `transaction.posted` | Transaction | Account, Payment, Reporting | `tranId`, `typeCd`, `catCd`, `amt`, `cardNum`, `acctId`, `merchant*`, `origTs` |
+| `transaction.posted` | Transaction | Account, Reporting | `tranId`, `typeCd`, `catCd`, `amt`, `cardNum`, `acctId`, `merchant*`, `origTs` |
 | `payment.billpaid` | Payment | Account, Reporting | `acctId`, `amount`, `tranId`, `paidTs` |
 | `batch.posting.completed` | Transaction | Account, Reporting | `runDate`, `tranCount`, `rejectedCount` |
 | `batch.statement.generated` | Reporting | — (notification only) | `acctId`, `period`, `statementUrl` |
 
 ### Consumer projections
 
-- **Card** ← `AccountProjection(acctId, status, groupId)`
-- **Transaction** ← `CardProjection(cardNum, acctId, custId)`
-- **Account** applies `transaction.posted` / `payment.billpaid` to `curr_bal`, `curr_cyc_credit`, `curr_cyc_debit`.
+- **Card** ← `AccountProjection(acctId, status, groupId)` (read-only from `account.account.upserted`)
+- **Transaction** ← `CardProjection(cardNum, acctId, custId)` (read-only from `card.card.upserted`, `card.xref.upserted`)
+- **Payment** ← `AccountProjection(acctId, status, currBal)` (read-only from `account.account.upserted`)
+- **Account** applies `transaction.posted` / `payment.billpaid` to `curr_bal`, `curr_cyc_credit`, `curr_cyc_debit` and emits `account.account.upserted`.
 - **Reporting** consumes all events into denormalized read models.
 
 ---
@@ -224,6 +225,7 @@ CREATE TABLE payments (
     acct_id     bigint,
     amount      decimal(12,2),
     tran_id     varchar(16),
+    status      varchar(16),
     paid_ts     timestamptz
 );
 

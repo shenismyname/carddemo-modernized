@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CardDemo.Payment.Api.Data.Migrations
 {
     [DbContext(typeof(PaymentDbContext))]
-    [Migration("20261225100110_InitialPaymentSchema")]
+    [Migration("20261225104108_InitialPaymentSchema")]
     partial class InitialPaymentSchema
     {
         /// <inheritdoc />
@@ -91,16 +91,6 @@ namespace CardDemo.Payment.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_event_occurred_at");
 
-                    b.Property<decimal>("PendingPaymentAmount")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("pending_payment_amount");
-
-                    b.Property<string>("PendingPaymentTranId")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("pending_payment_tran_id");
-
                     b.Property<char>("Status")
                         .HasColumnType("char(1)")
                         .HasColumnName("status");
@@ -129,6 +119,14 @@ namespace CardDemo.Payment.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_ts");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("PENDING")
+                        .HasColumnName("status");
+
                     b.Property<string>("TranId")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -138,7 +136,9 @@ namespace CardDemo.Payment.Api.Data.Migrations
                     b.HasKey("PaymentId");
 
                     b.HasIndex("AcctId")
-                        .HasDatabaseName("ix_payments_acct_id");
+                        .IsUnique()
+                        .HasDatabaseName("ux_payments_acct_id_pending")
+                        .HasFilter("status = 'PENDING'");
 
                     b.HasIndex("PaidTs")
                         .HasDatabaseName("ix_payments_paid_ts");

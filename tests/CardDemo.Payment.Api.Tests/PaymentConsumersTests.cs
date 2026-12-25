@@ -2,6 +2,7 @@ using CardDemo.BuildingBlocks.Inbox;
 using CardDemo.Contracts.Events;
 using CardDemo.Payment.Api.Consumers;
 using CardDemo.Payment.Api.Data;
+using CardDemo.Payment.Api.Entities;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -85,103 +86,17 @@ public sealed class PaymentConsumersTests
     }
 
     [Fact]
-    public async Task TransactionPostedConsumer_UpdatesBalanceDeduplicatesAndSkipsStaleOrUnknown()
-    {
-        var (db, inbox) = CreateDeps();
-        await using var _ = db;
-
-        var acctConsumer = new AccountUpsertedConsumer(db, inbox, NullLogger<AccountUpsertedConsumer>.Instance);
-        var txnConsumer = new TransactionPostedConsumer(db, inbox, NullLogger<TransactionPostedConsumer>.Instance);
-
-        var t1 = new DateTimeOffset(2026, 12, 25, 11, 0, 0, TimeSpan.Zero);
-        await acctConsumer.Consume(CreateConsumeContext(new AccountUpserted(
-            AcctId: 20000000001L,
-            Status: 'Y',
-            CurrBal: 100.00m,
-            CreditLimit: 1000.00m,
-            GroupId: "GRP1")
-        {
-            OccurredAt = t1
-        }));
-
-        // Transaction posted after account snapshot updates curr_bal
-        var txn1 = new TransactionPosted(
-            TranId: "0000000000000001",
-            TypeCd: "01",
-            CatCd: 1,
-            Amt: 45.25m,
-            CardNum: "4000123456789012",
-            AcctId: 20000000001L,
-            MerchantId: 1L,
-            MerchantName: "Shop",
-            MerchantCity: "SG",
-            MerchantZip: "018956",
-            OrigTs: t1.AddMinutes(1))
-        {
-            OccurredAt = t1.AddMinutes(1)
-        };
-
-        await txnConsumer.Consume(CreateConsumeContext(txn1));
-        // Duplicate delivery -> ignored by Inbox
-        await txnConsumer.Consume(CreateConsumeContext(txn1));
-
-        var proj = await db.AccountProjections.SingleAsync(p => p.AcctId == 20000000001L);
-        Assert.Equal(145.25m, proj.CurrBal);
-
-        // Refund (negative amount) reduces curr_bal
-        var refund = txn1 with
-        {
-            EventId = Guid.NewGuid(),
-            TranId = "0000000000000002",
-            Amt = -20.00m,
-            OccurredAt = t1.AddMinutes(2)
-        };
-        await txnConsumer.Consume(CreateConsumeContext(refund));
-
-        proj = await db.AccountProjections.SingleAsync(p => p.AcctId == 20000000001L);
-        Assert.Equal(125.25m, proj.CurrBal);
-
-        // Transaction older than authoritative account snapshot is ignored
-        var staleTxn = txn1 with
-        {
-            EventId = Guid.NewGuid(),
-            TranId = "0000000000000003",
-            Amt = 99.00m,
-            OccurredAt = t1.AddMinutes(-5)
-        };
-        await txnConsumer.Consume(CreateConsumeContext(staleTxn));
-
-        proj = await db.AccountProjections.SingleAsync(p => p.AcctId == 20000000001L);
-        Assert.Equal(125.25m, proj.CurrBal);
-
-        // Unknown account projection is skipped gracefully without throwing
-        var unknownAcctTxn = txn1 with
-        {
-            EventId = Guid.NewGuid(),
-            TranId = "0000000000000004",
-            AcctId = 99999999999L,
-            OccurredAt = t1.AddMinutes(3)
-        };
-        await txnConsumer.Consume(CreateConsumeContext(unknownAcctTxn));
-
-        Assert.Equal(1, await db.AccountProjections.CountAsync());
-        Assert.True(await inbox.HasProcessedAsync(unknownAcctTxn.EventId));
-    }
-
-    [Fact]
     public async Task ConsumerEndpoints_UsePaymentPrefixedQueueNames()
     {
         await using var factory = new PaymentApiFactory();
         var formatter = factory.Services.GetRequiredService<IEndpointNameFormatter>();
         var accountEndpoint = factory.Services.GetRequiredService<IEndpointDefinition<AccountUpsertedConsumer>>();
-        var transactionEndpoint = factory.Services.GetRequiredService<IEndpointDefinition<TransactionPostedConsumer>>();
 
         Assert.Equal("payment-account-upserted", accountEndpoint.GetEndpointName(formatter));
-        Assert.Equal("payment-transaction-posted", transactionEndpoint.GetEndpointName(formatter));
     }
 
     [Fact]
-    public async Task AccountUpsertedConsumer_PreservesPendingPaymentDeductionUntilConfirmed()
+    public async Task AccountUpsertedConsumer_ConfirmsMatchingPendingPayment_AndStoresAuthoritativeSnapshot()
     {
         var (db, inbox) = CreateDeps();
         await using var _ = db;
@@ -189,19 +104,29 @@ public sealed class PaymentConsumersTests
         var consumer = new AccountUpsertedConsumer(db, inbox, NullLogger<AccountUpsertedConsumer>.Instance);
         var t1 = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
 
-        // Seed account with an in-flight payment of 500.00
-        db.AccountProjections.Add(new Payment.Api.Entities.AccountProjection
+        // Seed authoritative account projection and a PENDING payment
+        db.AccountProjections.Add(AccountProjection.FromEvent(new AccountUpserted(
+            AcctId: 30000000001L,
+            Status: 'Y',
+            CurrBal: 500.00m,
+            CreditLimit: 5000.00m,
+            GroupId: "GRP1")
         {
+            OccurredAt = t1
+        }));
+        db.Payments.Add(new Api.Entities.Payment
+        {
+            PaymentId = Guid.NewGuid(),
             AcctId = 30000000001L,
-            Status = 'Y',
-            CurrBal = 0.00m,
-            PendingPaymentTranId = "PAY0000000000001",
-            PendingPaymentAmount = 500.00m,
-            LastEventOccurredAt = t1
+            Amount = 500.00m,
+            TranId = "PAY0000000000001",
+            Status = PaymentStatus.Pending,
+            PaidTs = t1.AddSeconds(1)
         });
         await db.SaveChangesAsync();
 
         // Unconfirmed snapshot from Account (e.g. concurrent +25.00 purchase before payment.billpaid is applied)
+        // stores authoritative balance in projection while payment remains PENDING (blocking re-billing with 409)
         await consumer.Consume(CreateConsumeContext(new AccountUpserted(
             AcctId: 30000000001L,
             Status: 'Y',
@@ -213,11 +138,11 @@ public sealed class PaymentConsumersTests
         }));
 
         var proj = await db.AccountProjections.SingleAsync();
-        Assert.Equal(25.00m, proj.CurrBal);
-        Assert.Equal("PAY0000000000001", proj.PendingPaymentTranId);
-        Assert.Equal(500.00m, proj.PendingPaymentAmount);
+        var payment = await db.Payments.SingleAsync();
+        Assert.Equal(525.00m, proj.CurrBal);
+        Assert.Equal(PaymentStatus.Pending, payment.Status);
 
-        // Out-of-order: a post-payment snapshot (t1 + 20s, CurrBal = 55.00) arrives before the confirmation (t1 + 10s, CurrBal = 25.00)
+        // Out-of-order: a newer post-payment snapshot (t1 + 20s, CurrBal = 55.00) arrives before the confirmation (t1 + 10s, CurrBal = 25.00)
         await consumer.Consume(CreateConsumeContext(new AccountUpserted(
             AcctId: 30000000001L,
             Status: 'Y',
@@ -228,7 +153,7 @@ public sealed class PaymentConsumersTests
             OccurredAt = t1.AddSeconds(20)
         }));
 
-        // Confirmation arrives with LastPaymentTranId matching PendingPaymentTranId
+        // Confirmation arrives with LastPaymentTranId matching the pending payment
         await consumer.Consume(CreateConsumeContext(new AccountUpserted(
             AcctId: 30000000001L,
             Status: 'Y',
@@ -241,8 +166,9 @@ public sealed class PaymentConsumersTests
         }));
 
         proj = await db.AccountProjections.SingleAsync();
-        Assert.Null(proj.PendingPaymentTranId);
-        Assert.Equal(0.00m, proj.PendingPaymentAmount);
+        payment = await db.Payments.SingleAsync();
+        Assert.Equal(PaymentStatus.Confirmed, payment.Status);
+        // Newer snapshot's authoritative balance is preserved (not reverted by the older confirmation)
         Assert.Equal(55.00m, proj.CurrBal);
     }
 

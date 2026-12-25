@@ -9,6 +9,7 @@ public sealed record PaymentResponse(
     long AcctId,
     decimal Amount,
     string TranId,
+    string Status,
     DateTimeOffset PaidTs)
 {
     public static PaymentResponse FromEntity(Entities.Payment entity) =>
@@ -17,6 +18,7 @@ public sealed record PaymentResponse(
             entity.AcctId,
             entity.Amount,
             entity.TranId.Trim(),
+            entity.Status,
             entity.PaidTs);
 
     public static PaymentBillPaid ToBillPaidEvent(Entities.Payment entity) =>

@@ -21,8 +21,6 @@ namespace CardDemo.Payment.Api.Data.Migrations
                     acct_id = table.Column<long>(type: "bigint", nullable: false),
                     status = table.Column<char>(type: "char(1)", nullable: false),
                     curr_bal = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
-                    pending_payment_tran_id = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
-                    pending_payment_amount = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
                     last_event_occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
@@ -65,6 +63,7 @@ namespace CardDemo.Payment.Api.Data.Migrations
                     acct_id = table.Column<long>(type: "bigint", nullable: false),
                     amount = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
                     tran_id = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false, defaultValue: "PENDING"),
                     paid_ts = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -78,14 +77,16 @@ namespace CardDemo.Payment.Api.Data.Migrations
                 column: "published_at");
 
             migrationBuilder.CreateIndex(
-                name: "ix_payments_acct_id",
-                table: "payments",
-                column: "acct_id");
-
-            migrationBuilder.CreateIndex(
                 name: "ix_payments_paid_ts",
                 table: "payments",
                 column: "paid_ts");
+
+            migrationBuilder.CreateIndex(
+                name: "ux_payments_acct_id_pending",
+                table: "payments",
+                column: "acct_id",
+                unique: true,
+                filter: "status = 'PENDING'");
 
             migrationBuilder.CreateIndex(
                 name: "ux_payments_tran_id",

@@ -18,7 +18,6 @@ builder.Services.AddCardDemoRedisCache(builder.Configuration);
 builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
     bus.AddConsumer<AccountUpsertedConsumer>().Endpoint(e => e.Name = "payment-account-upserted");
-    bus.AddConsumer<TransactionPostedConsumer>().Endpoint(e => e.Name = "payment-transaction-posted");
 });
 builder.Services.AddCardDemoOutboxPublisher<PaymentDbContext>(builder.Configuration);
 builder.Services.AddCardDemoJwtAuth(builder.Configuration);

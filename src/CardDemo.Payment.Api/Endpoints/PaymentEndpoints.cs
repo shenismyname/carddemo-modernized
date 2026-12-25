@@ -79,15 +79,24 @@ public static class PaymentEndpoints
             ? await db.Database.BeginTransactionAsync(ct)
             : null;
 
-        var projection = isRelational
-            ? await db.AccountProjections
-                .FromSqlInterpolated($"SELECT * FROM account_projection WHERE acct_id = {request.AcctId} FOR UPDATE")
-                .FirstOrDefaultAsync(ct)
-            : await db.AccountProjections.FirstOrDefaultAsync(p => p.AcctId == request.AcctId, ct);
+        var projection = await db.AccountProjections.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.AcctId == request.AcctId, ct);
 
         if (projection is null)
         {
             return Results.NotFound(new { error = $"Account {request.AcctId} not found." });
+        }
+
+        var pendingPayment = await db.Payments.AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.AcctId == request.AcctId && p.Status == Entities.PaymentStatus.Pending,
+                ct);
+        if (pendingPayment is not null)
+        {
+            return Results.Conflict(new
+            {
+                error = $"Payment '{pendingPayment.TranId.Trim()}' is still pending confirmation for account {request.AcctId}."
+            });
         }
 
         // Full-balance bill payment per legacy COBIL00C.
@@ -100,14 +109,6 @@ public static class PaymentEndpoints
             });
         }
 
-        if (!string.IsNullOrWhiteSpace(projection.PendingPaymentTranId))
-        {
-            return Results.Conflict(new
-            {
-                error = $"Payment '{projection.PendingPaymentTranId.Trim()}' is still pending confirmation for account {request.AcctId}."
-            });
-        }
-
         var tranId = await db.NextTransactionIdAsync(ct);
         var paidTs = DateTimeOffset.UtcNow;
 
@@ -117,16 +118,24 @@ public static class PaymentEndpoints
             AcctId = projection.AcctId,
             Amount = amount,
             TranId = tranId,
+            Status = Entities.PaymentStatus.Pending,
             PaidTs = paidTs
         };
 
         db.Payments.Add(entity);
-        projection.CurrBal = PaymentValidator.RoundMoney(projection.CurrBal - amount);
-        projection.PendingPaymentTranId = tranId;
-        projection.PendingPaymentAmount = amount;
         db.EnqueueOutbox(PaymentResponse.ToBillPaidEvent(entity));
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_payments_acct_id_pending" })
+        {
+            return Results.Conflict(new
+            {
+                error = $"A payment is already pending confirmation for account {request.AcctId}."
+            });
+        }
 
         if (dbTransaction is not null)
         {

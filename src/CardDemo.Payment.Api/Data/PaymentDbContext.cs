@@ -51,11 +51,17 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
             b.Property(x => x.AcctId).HasColumnName("acct_id");
             b.Property(x => x.Amount).HasColumnName("amount").HasPrecision(12, 2);
             b.Property(x => x.TranId).HasColumnName("tran_id").HasMaxLength(16).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).HasDefaultValue(PaymentStatus.Pending).IsRequired();
             b.Property(x => x.PaidTs).HasColumnName("paid_ts");
 
             b.HasIndex(x => x.AcctId).HasDatabaseName("ix_payments_acct_id");
             b.HasIndex(x => x.PaidTs).HasDatabaseName("ix_payments_paid_ts");
             b.HasIndex(x => x.TranId).IsUnique().HasDatabaseName("ux_payments_tran_id");
+            var pendingIndex = b.HasIndex(x => x.AcctId).IsUnique().HasDatabaseName("ux_payments_acct_id_pending");
+            if (isNpgsql)
+            {
+                pendingIndex.HasFilter("status = 'PENDING'");
+            }
         });
 
         modelBuilder.Entity<AccountProjection>(b =>
@@ -69,8 +75,6 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
                 status.HasColumnType("char(1)");
             }
             b.Property(x => x.CurrBal).HasColumnName("curr_bal").HasPrecision(12, 2);
-            b.Property(x => x.PendingPaymentTranId).HasColumnName("pending_payment_tran_id").HasMaxLength(16);
-            b.Property(x => x.PendingPaymentAmount).HasColumnName("pending_payment_amount").HasPrecision(12, 2);
             b.Property(x => x.LastEventOccurredAt).HasColumnName("last_event_occurred_at");
         });
 

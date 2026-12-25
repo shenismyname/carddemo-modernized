@@ -1,11 +1,38 @@
+using CardDemo.Contracts.Events;
+using CardDemo.Payment.Api.Dtos;
+
 namespace CardDemo.Payment.Api.Entities;
 
 public sealed class AccountProjection
 {
-    public long AcctId { get; set; }
-    public char Status { get; set; } = 'Y';
-    public decimal CurrBal { get; set; }
-    public string? PendingPaymentTranId { get; set; }
-    public decimal PendingPaymentAmount { get; set; }
-    public DateTimeOffset? LastEventOccurredAt { get; set; }
+    private AccountProjection()
+    {
+    }
+
+    public long AcctId { get; private set; }
+    public char Status { get; private set; } = 'Y';
+    public decimal CurrBal { get; private set; }
+    public DateTimeOffset? LastEventOccurredAt { get; private set; }
+
+    public static AccountProjection FromEvent(AccountUpserted evt) =>
+        new()
+        {
+            AcctId = evt.AcctId,
+            Status = char.ToUpperInvariant(evt.Status),
+            CurrBal = PaymentValidator.RoundMoney(evt.CurrBal),
+            LastEventOccurredAt = evt.OccurredAt
+        };
+
+    public bool Apply(AccountUpserted evt)
+    {
+        if (LastEventOccurredAt.HasValue && evt.OccurredAt < LastEventOccurredAt.Value)
+        {
+            return false;
+        }
+
+        Status = char.ToUpperInvariant(evt.Status);
+        CurrBal = PaymentValidator.RoundMoney(evt.CurrBal);
+        LastEventOccurredAt = evt.OccurredAt;
+        return true;
+    }
 }

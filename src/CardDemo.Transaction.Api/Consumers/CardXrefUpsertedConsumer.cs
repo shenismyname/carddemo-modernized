@@ -32,17 +32,11 @@ public sealed class CardXrefUpsertedConsumer(
         var projection = await db.CardProjections.FirstOrDefaultAsync(c => c.CardNum == cardNum, ct);
         if (projection is null)
         {
-            db.CardProjections.Add(new CardProjection
-            {
-                CardNum = cardNum,
-                AcctId = evt.AcctId,
-                CustId = evt.CustId
-            });
+            db.CardProjections.Add(CardProjection.FromEvent(evt));
         }
         else
         {
-            projection.AcctId = evt.AcctId;
-            projection.CustId = evt.CustId;
+            projection.Apply(evt);
         }
 
         await db.SaveChangesAsync(ct);
