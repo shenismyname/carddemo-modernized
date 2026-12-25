@@ -21,6 +21,8 @@ namespace CardDemo.Payment.Api.Data.Migrations
                     acct_id = table.Column<long>(type: "bigint", nullable: false),
                     status = table.Column<char>(type: "char(1)", nullable: false),
                     curr_bal = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
+                    pending_payment_tran_id = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                    pending_payment_amount = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
                     last_event_occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>

@@ -69,6 +69,8 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
                 status.HasColumnType("char(1)");
             }
             b.Property(x => x.CurrBal).HasColumnName("curr_bal").HasPrecision(12, 2);
+            b.Property(x => x.PendingPaymentTranId).HasColumnName("pending_payment_tran_id").HasMaxLength(16);
+            b.Property(x => x.PendingPaymentAmount).HasColumnName("pending_payment_amount").HasPrecision(12, 2);
             b.Property(x => x.LastEventOccurredAt).HasColumnName("last_event_occurred_at");
         });
 

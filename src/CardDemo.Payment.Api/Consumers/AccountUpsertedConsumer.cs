@@ -31,6 +31,7 @@ public sealed class AccountUpsertedConsumer(
 
         var normalizedStatus = char.ToUpperInvariant(evt.Status);
         var roundedBal = PaymentValidator.RoundMoney(evt.CurrBal);
+        var evtPaymentTranId = string.IsNullOrWhiteSpace(evt.LastPaymentTranId) ? null : evt.LastPaymentTranId.Trim();
 
         var projection = isRelational
             ? await db.AccountProjections
@@ -48,10 +49,31 @@ public sealed class AccountUpsertedConsumer(
                 LastEventOccurredAt = evt.OccurredAt
             });
         }
+        else if (!string.IsNullOrWhiteSpace(projection.PendingPaymentTranId) &&
+                 string.Equals(evtPaymentTranId, projection.PendingPaymentTranId.Trim(), StringComparison.Ordinal))
+        {
+            var confirmedPendingAmount = projection.PendingPaymentAmount;
+            projection.PendingPaymentTranId = null;
+            projection.PendingPaymentAmount = 0m;
+
+            if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
+            {
+                projection.Status = normalizedStatus;
+                projection.CurrBal = roundedBal;
+                projection.LastEventOccurredAt = evt.OccurredAt;
+            }
+            else
+            {
+                // A newer AccountUpserted already included this payment's deduction while we had subtracted it locally.
+                projection.CurrBal = PaymentValidator.RoundMoney(projection.CurrBal + confirmedPendingAmount);
+            }
+        }
         else if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
         {
             projection.Status = normalizedStatus;
-            projection.CurrBal = roundedBal;
+            projection.CurrBal = !string.IsNullOrWhiteSpace(projection.PendingPaymentTranId)
+                ? PaymentValidator.RoundMoney(roundedBal - projection.PendingPaymentAmount)
+                : roundedBal;
             projection.LastEventOccurredAt = evt.OccurredAt;
         }
         else

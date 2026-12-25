@@ -180,6 +180,72 @@ public sealed class PaymentConsumersTests
         Assert.Equal("payment-transaction-posted", transactionEndpoint.GetEndpointName(formatter));
     }
 
+    [Fact]
+    public async Task AccountUpsertedConsumer_PreservesPendingPaymentDeductionUntilConfirmed()
+    {
+        var (db, inbox) = CreateDeps();
+        await using var _ = db;
+
+        var consumer = new AccountUpsertedConsumer(db, inbox, NullLogger<AccountUpsertedConsumer>.Instance);
+        var t1 = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+
+        // Seed account with an in-flight payment of 500.00
+        db.AccountProjections.Add(new Payment.Api.Entities.AccountProjection
+        {
+            AcctId = 30000000001L,
+            Status = 'Y',
+            CurrBal = 0.00m,
+            PendingPaymentTranId = "PAY0000000000001",
+            PendingPaymentAmount = 500.00m,
+            LastEventOccurredAt = t1
+        });
+        await db.SaveChangesAsync();
+
+        // Unconfirmed snapshot from Account (e.g. concurrent +25.00 purchase before payment.billpaid is applied)
+        await consumer.Consume(CreateConsumeContext(new AccountUpserted(
+            AcctId: 30000000001L,
+            Status: 'Y',
+            CurrBal: 525.00m,
+            CreditLimit: 5000.00m,
+            GroupId: "GRP1")
+        {
+            OccurredAt = t1.AddSeconds(5)
+        }));
+
+        var proj = await db.AccountProjections.SingleAsync();
+        Assert.Equal(25.00m, proj.CurrBal);
+        Assert.Equal("PAY0000000000001", proj.PendingPaymentTranId);
+        Assert.Equal(500.00m, proj.PendingPaymentAmount);
+
+        // Out-of-order: a post-payment snapshot (t1 + 20s, CurrBal = 55.00) arrives before the confirmation (t1 + 10s, CurrBal = 25.00)
+        await consumer.Consume(CreateConsumeContext(new AccountUpserted(
+            AcctId: 30000000001L,
+            Status: 'Y',
+            CurrBal: 55.00m,
+            CreditLimit: 5000.00m,
+            GroupId: "GRP1")
+        {
+            OccurredAt = t1.AddSeconds(20)
+        }));
+
+        // Confirmation arrives with LastPaymentTranId matching PendingPaymentTranId
+        await consumer.Consume(CreateConsumeContext(new AccountUpserted(
+            AcctId: 30000000001L,
+            Status: 'Y',
+            CurrBal: 25.00m,
+            CreditLimit: 5000.00m,
+            GroupId: "GRP1",
+            LastPaymentTranId: "PAY0000000000001")
+        {
+            OccurredAt = t1.AddSeconds(10)
+        }));
+
+        proj = await db.AccountProjections.SingleAsync();
+        Assert.Null(proj.PendingPaymentTranId);
+        Assert.Equal(0.00m, proj.PendingPaymentAmount);
+        Assert.Equal(55.00m, proj.CurrBal);
+    }
+
     private static ConsumeContext<T> CreateConsumeContext<T>(T message) where T : class =>
         new TestConsumeContext<T>(message);
 

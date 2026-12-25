@@ -221,4 +221,36 @@ public sealed class PaymentEndpointsTests
         var missingResp = await client.GetAsync($"/api/payments/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
     }
+
+    [Fact]
+    public async Task PostPayment_WhenPreviousPaymentStillPendingConfirmation_Returns409Conflict()
+    {
+        await using var factory = new PaymentApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        const long acctId = 10000000009L;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+            db.AccountProjections.Add(new AccountProjection
+            {
+                AcctId = acctId,
+                Status = 'Y',
+                CurrBal = 25.00m,
+                PendingPaymentTranId = "PAY0000000000001",
+                PendingPaymentAmount = 500.00m
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var resp = await client.PostAsJsonAsync("/api/payments", new CreatePaymentRequest(acctId));
+        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+            Assert.Empty(await db.Payments.ToListAsync());
+            Assert.Empty(await db.OutboxMessages.ToListAsync());
+        }
+    }
 }

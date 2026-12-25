@@ -21,4 +21,5 @@ public sealed record AccountUpserted(
     char Status,
     decimal CurrBal,
     decimal CreditLimit,
-    string? GroupId) : EventBase;
+    string? GroupId,
+    string? LastPaymentTranId = null) : EventBase;

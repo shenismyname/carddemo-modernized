@@ -88,6 +88,16 @@ namespace CardDemo.Payment.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_event_occurred_at");
 
+                    b.Property<decimal>("PendingPaymentAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("pending_payment_amount");
+
+                    b.Property<string>("PendingPaymentTranId")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("pending_payment_tran_id");
+
                     b.Property<char>("Status")
                         .HasColumnType("char(1)")
                         .HasColumnName("status");

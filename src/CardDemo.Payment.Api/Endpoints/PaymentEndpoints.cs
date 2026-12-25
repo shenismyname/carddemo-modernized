@@ -100,6 +100,14 @@ public static class PaymentEndpoints
             });
         }
 
+        if (!string.IsNullOrWhiteSpace(projection.PendingPaymentTranId))
+        {
+            return Results.Conflict(new
+            {
+                error = $"Payment '{projection.PendingPaymentTranId.Trim()}' is still pending confirmation for account {request.AcctId}."
+            });
+        }
+
         var tranId = await db.NextTransactionIdAsync(ct);
         var paidTs = DateTimeOffset.UtcNow;
 
@@ -114,6 +122,8 @@ public static class PaymentEndpoints
 
         db.Payments.Add(entity);
         projection.CurrBal = PaymentValidator.RoundMoney(projection.CurrBal - amount);
+        projection.PendingPaymentTranId = tranId;
+        projection.PendingPaymentAmount = amount;
         db.EnqueueOutbox(PaymentResponse.ToBillPaidEvent(entity));
 
         await db.SaveChangesAsync(ct);

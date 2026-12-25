@@ -55,7 +55,7 @@ public sealed class PaymentBillPaidConsumer(
         var amount = AccountValidator.RoundMoney(evt.Amount);
         account.CurrBal = AccountValidator.RoundMoney(account.CurrBal - amount);
 
-        db.EnqueueOutbox(AccountResponse.ToUpsertedEvent(account));
+        db.EnqueueOutbox(AccountResponse.ToUpsertedEvent(account) with { LastPaymentTranId = evt.TranId });
         await db.SaveChangesAsync(ct);
 
         if (transaction is not null)
