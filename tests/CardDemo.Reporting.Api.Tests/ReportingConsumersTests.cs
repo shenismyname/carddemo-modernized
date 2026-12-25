@@ -175,13 +175,21 @@ public sealed class ReportingConsumersTests
         var factAfterXref = await db.FactTransactions.SingleAsync();
         Assert.Equal(100000001L, factAfterXref.CustId);
 
-        // Subsequent CardUpserted preserves CustId
+        // Subsequent CardUpserted on same account preserves CustId
         var cardUpdateEvt = cardEvt with { EventId = Guid.NewGuid(), Status = 'N' };
         await cardConsumer.Consume(CreateConsumeContext(cardUpdateEvt));
 
         card = await db.DimCards.SingleAsync();
         Assert.Equal('N', card.ActiveStatus);
         Assert.Equal(100000001L, card.CustId);
+
+        // Recreating/re-assigning card on a different account clears stale CustId
+        var reassignedCardEvt = cardEvt with { EventId = Guid.NewGuid(), AcctId = 10000000099L, Status = 'Y' };
+        await cardConsumer.Consume(CreateConsumeContext(reassignedCardEvt));
+
+        card = await db.DimCards.SingleAsync();
+        Assert.Equal(10000000099L, card.AcctId);
+        Assert.Null(card.CustId);
     }
 
     [Fact]

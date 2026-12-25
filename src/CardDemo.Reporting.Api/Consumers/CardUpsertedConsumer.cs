@@ -45,6 +45,10 @@ public sealed class CardUpsertedConsumer(
         }
         else
         {
+            if (card.AcctId != evt.AcctId)
+            {
+                card.CustId = null;
+            }
             card.AcctId = evt.AcctId;
             card.EmbossedName = evt.EmbossedName.Trim();
             card.ExpirationDate = evt.ExpDate;
