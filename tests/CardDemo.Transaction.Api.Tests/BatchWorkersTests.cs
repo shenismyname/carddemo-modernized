@@ -412,6 +412,18 @@ public sealed class BatchWorkersTests
         var badPeriod = await adminClient.PostAsJsonAsync("/api/batch/intcalc", new TriggerIntCalcRequest("2026-13"));
         Assert.Equal(HttpStatusCode.BadRequest, badPeriod.StatusCode);
 
+        // Staging late transactions for an already-posted date is rejected with 409 Conflict
+        var lateStageRes = await adminClient.PostAsJsonAsync(
+            "/api/batch/pending-transactions",
+            new StagePendingTransactionsRequest(
+                runDate,
+                [
+                    new StagePendingTransactionItem(
+                        "HTTP202612220002", "01", 1, "Batch", "Late Purchase", 50.00m,
+                        null, "Store", "NYC", "10001", "4000111122229999", null)
+                ]));
+        Assert.Equal(HttpStatusCode.Conflict, lateStageRes.StatusCode);
+
         // Trigger INTCALC
         var intRes = await adminClient.PostAsJsonAsync("/api/batch/intcalc", new TriggerIntCalcRequest("2026-12"));
         Assert.Equal(HttpStatusCode.OK, intRes.StatusCode);

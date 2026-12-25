@@ -60,6 +60,22 @@ public static class BatchEndpoints
             });
         }
 
+        var runKey = request.RunDate.ToString("yyyy-MM-dd");
+        var alreadyPosted = await db.BatchJobRuns
+            .AsNoTracking()
+            .AnyAsync(
+                r => r.JobName == BatchJobNames.PostTran
+                    && r.RunKey == runKey
+                    && (r.Status == BatchRunStatus.Completed || r.Status == BatchRunStatus.CompletedWithRejects),
+                ct);
+        if (alreadyPosted)
+        {
+            return Results.Conflict(new
+            {
+                message = $"Daily posting for runDate '{runKey}' has already completed; cannot stage late transactions for a closed posting date."
+            });
+        }
+
         var now = timeProvider.GetUtcNow();
         var staged = new List<Guid>(request.Transactions.Count);
 
