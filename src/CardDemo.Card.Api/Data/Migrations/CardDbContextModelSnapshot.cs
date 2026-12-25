@@ -150,6 +150,15 @@ namespace CardDemo.Card.Api.Data.Migrations
 
                     b.ToTable("card_xref", (string)null);
                 });
+
+            modelBuilder.Entity("CardDemo.Card.Api.Entities.CardXref", b =>
+                {
+                    b.HasOne("CardDemo.Card.Api.Entities.Card", null)
+                        .WithOne()
+                        .HasForeignKey("CardDemo.Card.Api.Entities.CardXref", "CardNum")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }

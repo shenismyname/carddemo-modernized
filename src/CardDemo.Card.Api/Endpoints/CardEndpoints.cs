@@ -323,7 +323,19 @@ public static class CardEndpoints
         }
 
         db.EnqueueOutbox(CardXrefResponse.ToUpsertedEvent(xref));
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            if (!await db.Cards.AnyAsync(c => c.CardNum == normalizedCardNum, ct))
+            {
+                return Results.NotFound(new { error = $"Card {normalizedCardNum} not found." });
+            }
+
+            throw;
+        }
 
         await cache.RemoveAsync(CacheKeys.Xref(normalizedCardNum), ct);
 

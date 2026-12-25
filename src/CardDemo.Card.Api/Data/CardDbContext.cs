@@ -44,6 +44,10 @@ public sealed class CardDbContext(DbContextOptions<CardDbContext> options)
             b.Property(x => x.AcctId).HasColumnName("acct_id");
             b.HasIndex(x => x.CustId);
             b.HasIndex(x => x.AcctId);
+            b.HasOne<Entities.Card>()
+                .WithOne()
+                .HasForeignKey<CardXref>(x => x.CardNum)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AccountProjection>(b =>
