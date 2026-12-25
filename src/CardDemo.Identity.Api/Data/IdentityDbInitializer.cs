@@ -16,7 +16,15 @@ public static class IdentityDbInitializer
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        if (db.Database.IsRelational())
+        {
+            await BaselineLegacyEnsureCreatedSchemaAsync(db, cancellationToken);
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await db.Database.EnsureCreatedAsync(cancellationToken);
+        }
 
         var bootstrapUserId = configuration["Identity:BootstrapAdmin:UserId"]?.Trim().ToUpperInvariant();
         var bootstrapPassword = configuration["Identity:BootstrapAdmin:Password"];
@@ -59,5 +67,36 @@ public static class IdentityDbInitializer
         db.Users.Add(admin);
         db.EnqueueOutbox(new IdentityUserCreated(admin.UserId, admin.FirstName, admin.LastName, admin.UserType));
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task BaselineLegacyEnsureCreatedSchemaAsync(
+        IdentityDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) != true
+            || !await db.Database.CanConnectAsync(cancellationToken))
+        {
+            return;
+        }
+
+        const string sql = """
+            DO $$
+            BEGIN
+                IF to_regclass('public.users') IS NOT NULL THEN
+                    CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+                        "MigrationId" character varying(150) NOT NULL,
+                        "ProductVersion" character varying(32) NOT NULL,
+                        CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
+                    );
+                    IF NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory") THEN
+                        INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                        VALUES ('20261225072751_InitialIdentitySchema', '9.0.3')
+                        ON CONFLICT DO NOTHING;
+                    END IF;
+                END IF;
+            END $$;
+            """;
+
+        await db.Database.ExecuteSqlRawAsync(sql, cancellationToken);
     }
 }

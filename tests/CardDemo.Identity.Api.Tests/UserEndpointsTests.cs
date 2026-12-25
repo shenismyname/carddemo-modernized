@@ -160,6 +160,53 @@ public sealed class UserEndpointsTests
 
         var refreshResp = await userClient.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(userAuth.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
+
+        // Existing unexpired access token is also immediately rejected via Redis revocation check.
+        userClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userAuth.AccessToken);
+        var revokedMeResp = await userClient.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, revokedMeResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminDemotionAndDeletion_ImmediatelyRevokeUnexpiredAccessTokens()
+    {
+        await using var factory = new IdentityWebApplicationFactory();
+        var rootCred = $"Root-{Guid.NewGuid():N}";
+        var targetAdminCred = $"Adm2-{Guid.NewGuid():N}";
+        var deletableCred = $"Del1-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("ADMIN001", "Root", "Admin", rootCred, 'A');
+        await factory.SeedUserAsync("ADMIN002", "Second", "Admin", targetAdminCred, 'A');
+        await factory.SeedUserAsync("USR400", "Temp", "User", deletableCred, 'U');
+
+        using var rootClient = factory.CreateClient();
+        var rootLogin = await rootClient.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", rootCred));
+        var rootAuth = await rootLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        rootClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rootAuth!.AccessToken);
+
+        using var admin2Client = factory.CreateClient();
+        var admin2Login = await admin2Client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", targetAdminCred));
+        var admin2Auth = await admin2Login.Content.ReadFromJsonAsync<AuthResponse>();
+        admin2Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin2Auth!.AccessToken);
+
+        // Sanity check: ADMIN002 can call admin endpoint before demotion.
+        Assert.Equal(HttpStatusCode.OK, (await admin2Client.GetAsync("/api/users")).StatusCode);
+
+        // Demote ADMIN002 to regular User -> existing JWT is immediately rejected (401).
+        var demoteResp = await rootClient.PutAsJsonAsync("/api/users/ADMIN002", new UpdateUserRequest("Second", "Admin", null, "U"));
+        Assert.Equal(HttpStatusCode.OK, demoteResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await admin2Client.GetAsync("/api/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await admin2Client.GetAsync("/api/auth/me")).StatusCode);
+
+        // Delete USR400 -> existing JWT is immediately rejected (401).
+        using var delClient = factory.CreateClient();
+        var delLogin = await delClient.PostAsJsonAsync("/api/auth/login", new LoginRequest("USR400", deletableCred));
+        var delAuth = await delLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        delClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", delAuth!.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await delClient.GetAsync("/api/auth/me")).StatusCode);
+
+        var deleteResp = await rootClient.DeleteAsync("/api/users/USR400");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await delClient.GetAsync("/api/auth/me")).StatusCode);
     }
 
     [Fact]

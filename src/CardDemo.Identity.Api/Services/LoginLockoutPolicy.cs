@@ -20,7 +20,10 @@ public static class LoginLockoutPolicy
         TimeSpan.FromHours(6)
     ];
 
-    public static LoginLockoutOutcome RecordFailedAttempt(User user, DateTimeOffset now)
+    public static LoginLockoutOutcome RecordFailedAttempt(
+        User user,
+        DateTimeOffset now,
+        bool allowPermanentLock = true)
     {
         user.FailedLoginAttempts++;
 
@@ -29,14 +32,20 @@ public static class LoginLockoutPolicy
             return LoginLockoutOutcome.None;
         }
 
-        user.LockoutStage++;
-
-        if (user.LockoutStage <= BackoffDurations.Length)
+        if (user.LockoutStage < BackoffDurations.Length)
         {
+            user.LockoutStage++;
             user.LockoutUntil = now.Add(BackoffDurations[user.LockoutStage - 1]);
             return LoginLockoutOutcome.TemporaryBackoff;
         }
 
+        if (!allowPermanentLock)
+        {
+            user.LockoutUntil = now.Add(BackoffDurations[^1]);
+            return LoginLockoutOutcome.TemporaryBackoff;
+        }
+
+        user.LockoutStage++;
         user.IsLocked = true;
         user.LockoutUntil = null;
         return LoginLockoutOutcome.PermanentLock;

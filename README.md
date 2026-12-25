@@ -55,9 +55,21 @@ Jwt__SigningKey="$JWT_SIGNING_KEY" \
 dotnet run --project src/CardDemo.Identity.Api
 
 # In another terminal:
+ConnectionStrings__Redis="localhost:6379,password=$REDIS_PASSWORD" \
 Jwt__SigningKey="$JWT_SIGNING_KEY" \
 dotnet run --project src/CardDemo.Gateway
 ```
+
+#### Identity API Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `Identity__BootstrapAdmin__UserId` | Optional | — | Initial admin `user_id` (max 8 chars: ASCII letters, digits, `_`, `-`). Seeded on startup only when no admin exists and password is also set. |
+| `Identity__BootstrapAdmin__Password` | Optional | — | Initial bootstrap admin password (never commit real passwords). |
+| `Identity__BootstrapAdmin__FirstName` | Optional | `System` | Bootstrap admin first name (max 20 chars). |
+| `Identity__BootstrapAdmin__LastName` | Optional | `Admin` | Bootstrap admin last name (max 20 chars). |
+| `Identity__LoginRateLimit__PermitLimit` | Optional | `30` | Max login requests per client IP per fixed window. |
+| `Identity__LoginRateLimit__WindowSeconds` | Optional | `60` | Fixed window duration (seconds) for login rate limiting. |
 
 Check health endpoints:
 

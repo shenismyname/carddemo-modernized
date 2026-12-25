@@ -63,6 +63,10 @@ if (hasJwtSigningKey)
 {
     builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 }
+else
+{
+    builder.Services.AddScoped<ITokenRevocationStore, RedisTokenRevocationStore>();
+}
 
 var app = builder.Build();
 

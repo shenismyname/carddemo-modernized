@@ -275,6 +275,7 @@ Cache-aside pattern with event-driven invalidation.
 | `card:{id}` | Invalidate on `card.card.upserted` |
 | `xref:{cardNum}` | Invalidate on `card.xref.upserted` |
 | `menu:{role}` | Session-length TTL |
+| `auth:revoked:{userId}` | Access-token TTL + 2 min; written on role change, password reset, user deletion, or permanent lockout |
 
 ---
 
@@ -282,7 +283,7 @@ Cache-aside pattern with event-driven invalidation.
 
 - The Identity service issues **short-lived JWT access tokens + refresh tokens**.
 - The Angular app attaches tokens via a **JWT HTTP interceptor**.
-- The gateway and each service **validate tokens locally** (no auth round trips).
+- The gateway and each service **validate JWT signatures locally** (no synchronous auth round trips to `CardDemo.Identity.Api`) and check Redis (`auth:revoked:{userId}`) to immediately reject access tokens revoked by role change, password reset, deletion, or permanent lockout.
 - `user_type` mapping:
   - `'A'` → admin menu (`COADM01`)
   - `'U'` → user menu (`COMEN01`)
@@ -291,6 +292,7 @@ Cache-aside pattern with event-driven invalidation.
   - Per-IP fixed-window rate limiting on `POST /api/auth/login` (`429 Too Many Requests`).
   - Per-account failed sign-in tracking: after more than 3 consecutive failed attempts, progressive temporary backoff is enforced in stages (`1h` → `3h` → `6h`, returning `429 Too Many Requests` with `Retry-After`).
   - A failed sign-in after the 6-hour backoff expires permanently locks the account (`423 Locked`) and revokes active refresh tokens until an administrator unlocks it (`POST /api/users/{userId}/unlock` or password reset).
+  - **Sole-admin safeguard:** The last remaining unlocked administrator (`user_type = 'A'`) is never permanently locked; repeated failures past the 6-hour stage remain capped at the 6-hour temporary backoff (`429 Too Many Requests`) so administrative access cannot become unrecoverable.
   - A successful sign-in resets the failed-attempt counter and backoff stage.
 
 ---
@@ -357,3 +359,4 @@ carddemo-modernized/
 - [ ] 9. ETL loaders for CBEXPORT flat files (`app/cpy/CVEXPORT*`, `app/data/`).
 - [ ] 10. Angular screens for all routes via the YARP gateway.
 - [ ] 11. docker-compose E2E verification: create account → card projection → post transaction → balance update, via integration tests and curl against running services.
+- [ ] 12. Frontend Angular major upgrade: upgrade `src/web/` from Angular 19 to the latest supported Angular LTS major version (e.g. Angular 22) and resolve transitive `npm audit` advisories.

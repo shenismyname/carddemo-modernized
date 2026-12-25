@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="CardDemo.BuildingBlocks.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\CardDemo.Contracts\CardDemo.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
