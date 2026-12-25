@@ -15,6 +15,7 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
     public DbSet<DimUser> DimUsers => Set<DimUser>();
     public DbSet<Statement> Statements => Set<Statement>();
     public DbSet<BatchPostingRun> BatchPostingRuns => Set<BatchPostingRun>();
+    public DbSet<BatchJobRun> BatchJobRuns => Set<BatchJobRun>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
@@ -135,6 +136,8 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
             b.Property(x => x.TotalCredits).HasColumnName("total_credits").HasPrecision(12, 2);
             b.Property(x => x.TranCount).HasColumnName("tran_count");
             b.Property(x => x.StatementUrl).HasColumnName("statement_url").HasMaxLength(500);
+            b.Property(x => x.PlainTextContent).HasColumnName("plain_text_content");
+            b.Property(x => x.HtmlContent).HasColumnName("html_content");
             b.Property(x => x.GeneratedAt).HasColumnName("generated_at");
 
             b.HasIndex(x => new { x.AcctId, x.Period })
@@ -154,6 +157,25 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
             b.Property(x => x.CompletedAt).HasColumnName("completed_at");
 
             b.HasIndex(x => x.RunDate).HasDatabaseName("ix_batch_posting_runs_run_date");
+        });
+
+        modelBuilder.Entity<BatchJobRun>(b =>
+        {
+            b.ToTable("batch_job_runs");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(x => x.JobName).HasColumnName("job_name").HasMaxLength(50).IsRequired();
+            b.Property(x => x.RunKey).HasColumnName("run_key").HasMaxLength(32).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(24).IsRequired();
+            b.Property(x => x.ProcessedCount).HasColumnName("processed_count");
+            b.Property(x => x.RejectedCount).HasColumnName("rejected_count");
+            b.Property(x => x.StartedAt).HasColumnName("started_at");
+            b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            b.Property(x => x.ErrorMessage).HasColumnName("error_message").HasMaxLength(500);
+
+            b.HasIndex(x => new { x.JobName, x.RunKey })
+                .IsUnique()
+                .HasDatabaseName("ux_batch_job_runs_job_name_run_key");
         });
 
         modelBuilder.ConfigureOutboxAndInbox(usePostgresJsonb: isNpgsql);
