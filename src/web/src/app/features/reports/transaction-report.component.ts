@@ -75,11 +75,11 @@ import { extractApiError } from '../../shared/api-error.util';
           </div>
           <div class="detail-item">
             <span class="detail-label">From</span>
-            <span class="detail-value mono">{{ data.from ? (data.from | date: 'yyyy-MM-dd') : '—' }}</span>
+            <span class="detail-value mono">{{ data.from ? (data.from | date: 'yyyy-MM-dd' : 'UTC') : '—' }}</span>
           </div>
           <div class="detail-item">
             <span class="detail-label">To</span>
-            <span class="detail-value mono">{{ data.to ? (data.to | date: 'yyyy-MM-dd') : '—' }}</span>
+            <span class="detail-value mono">{{ data.to ? (data.to | date: 'yyyy-MM-dd' : 'UTC') : '—' }}</span>
           </div>
           <div class="detail-item">
             <span class="detail-label">Total Transactions</span>
@@ -130,7 +130,7 @@ import { extractApiError } from '../../shared/api-error.util';
             @for (item of data.items; track item.tranId) {
               <tr>
                 <td class="mono">{{ item.tranId }}</td>
-                <td class="mono">{{ item.origTs | date: 'yyyy-MM-dd' }}</td>
+                <td class="mono">{{ item.origTs | date: 'yyyy-MM-dd' : 'UTC' }}</td>
                 <td class="mono">{{ item.acctId }}</td>
                 <td class="mono">{{ item.cardNum ?? '—' }}</td>
                 <td class="mono">{{ item.typeCd }} / {{ item.catCd }}</td>
