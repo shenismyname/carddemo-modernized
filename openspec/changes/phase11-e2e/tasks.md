@@ -13,4 +13,6 @@
 ## 3. Verification
 
 - [ ] 3.1 Run the full E2E integration suite and `curl` script against live `docker-compose` infrastructure and confirm all assertions pass.
-- [ ] 3.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`, then archive this change via `openspec archive phase11-e2e`.
+- [ ] 3.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase11-e2e`._

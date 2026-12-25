@@ -20,4 +20,6 @@
 ## 4. Tests and Verification
 
 - [ ] 4.1 Create `tests/CardDemo.Reporting.Api.Tests/` covering all event consumers, inbox deduplication, and `GET /api/reports/transactions` queries; add to `CardDemo.sln`.
-- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`, then archive this change via `openspec archive phase7-reporting`.
+- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase7-reporting`._

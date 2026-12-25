@@ -23,4 +23,5 @@
 ## 5. Tests and Verification
 
 - [ ] 5.1 Add Jasmine/Karma unit tests for new services and components; run `(cd src/web && npm run build && npx ng test --watch=false --browsers=ChromeHeadless)`.
-- [ ] 5.2 Archive this change via `openspec archive phase10-angular-screens`.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase10-angular-screens`._

@@ -14,4 +14,6 @@
 ## 3. Tests and Verification
 
 - [ ] 3.1 Add unit and integration tests validating copybook parsing (including negative zoned decimals) and idempotent re-runs against sample `app/data/` files.
-- [ ] 3.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`, verify zero changes to the legacy repo, and archive this change via `openspec archive phase9-etl`.
+- [ ] 3.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln` and verify zero changes to the legacy repo.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase9-etl`._

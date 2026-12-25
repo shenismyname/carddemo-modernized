@@ -19,4 +19,6 @@
 ## 4. Tests and Verification
 
 - [ ] 4.1 Create `tests/CardDemo.Payment.Api.Tests/` covering endpoint validation, payment persistence, outbox `payment.billpaid` emission, and consumer idempotency; add project to `CardDemo.sln`.
-- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`, then archive this change via `openspec archive phase6-payment`.
+- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase6-payment`._

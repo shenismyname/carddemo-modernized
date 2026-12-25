@@ -10,4 +10,6 @@
 
 - [ ] 2.1 Run `npm audit` in `src/web/` and resolve high/moderate advisories via compatible upgrades or lockfile refreshes.
 - [ ] 2.2 Verify `(cd src/web && npm run build && npx ng test --watch=false --browsers=ChromeHeadless)` passes with zero errors.
-- [ ] 2.3 Update Node.js version in `.github/workflows/ci.yml` and `docs/migration-plan.md` / `README.md` if needed, then archive this change via `openspec archive phase12-angular-upgrade`.
+- [ ] 2.3 Update Node.js version in `.github/workflows/ci.yml` and `docs/migration-plan.md` / `README.md` if needed.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase12-angular-upgrade`._

@@ -19,4 +19,6 @@
 ## 4. Tests and Verification
 
 - [ ] 4.1 Add xUnit tests covering posting acceptance/rejection counts, interest math, statement generation, and idempotent re-execution.
-- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`, then archive this change via `openspec archive phase8-batch-workers`.
+- [ ] 4.2 Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln`.
+
+_When all tasks above are complete, archive this change via `npx @fission-ai/openspec archive phase8-batch-workers`._
