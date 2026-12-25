@@ -23,16 +23,14 @@ if [ -z "${PASSWORD}" ]; then
   exit 1
 fi
 
-case "${GATEWAY_URL}" in
-  https://*)
-    ;;
-  http://localhost|http://localhost:*|http://127.0.0.1|http://127.0.0.1:*|http://\[::1\]|http://\[::1\]:*)
-    ;;
-  *)
-    echo "ERROR: Refusing to send credentials over plaintext HTTP to non-loopback gateway '${GATEWAY_URL}'. Use https:// for remote targets." >&2
-    exit 1
-    ;;
-esac
+if [[ "${GATEWAY_URL}" =~ ^https://[^[:space:]]+$ ]]; then
+  :
+elif [[ "${GATEWAY_URL}" =~ ^http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]{1,5})?(/.*)?$ ]]; then
+  :
+else
+  echo "ERROR: Refusing to send credentials over plaintext HTTP to non-loopback gateway '${GATEWAY_URL}'. Use https:// for remote targets." >&2
+  exit 1
+fi
 
 RESP_BODY=""
 RESP_CODE=""
