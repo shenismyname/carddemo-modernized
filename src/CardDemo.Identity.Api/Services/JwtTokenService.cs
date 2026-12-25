@@ -40,6 +40,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : ITokenServic
         [
             new(JwtRegisteredClaimNames.Sub, user.UserId),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(JwtRegisteredClaimNames.Iat, now.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
+            new("iat_ms", now.ToUnixTimeMilliseconds().ToString(), ClaimValueTypes.Integer64),
             new(ClaimTypes.NameIdentifier, user.UserId),
             new(ClaimTypes.Name, string.IsNullOrEmpty(fullName) ? user.UserId : fullName),
             new(ClaimTypes.GivenName, user.FirstName),

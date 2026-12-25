@@ -16,7 +16,14 @@ public static class IdentityDbInitializer
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        if (db.Database.IsRelational())
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await db.Database.EnsureCreatedAsync(cancellationToken);
+        }
 
         var bootstrapUserId = configuration["Identity:BootstrapAdmin:UserId"]?.Trim().ToUpperInvariant();
         var bootstrapPassword = configuration["Identity:BootstrapAdmin:Password"];

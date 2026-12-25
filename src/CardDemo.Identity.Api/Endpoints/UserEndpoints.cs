@@ -1,3 +1,4 @@
+using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Outbox;
 using CardDemo.Contracts;
 using CardDemo.Contracts.Events;
@@ -128,6 +129,7 @@ public static class UserEndpoints
         UpdateUserRequest request,
         IdentityDbContext db,
         IPasswordHasher<User> passwordHasher,
+        ITokenRevocationStore tokenRevocationStore,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
@@ -167,9 +169,11 @@ public static class UserEndpoints
             LoginLockoutPolicy.Reset(user);
         }
 
+        DateTimeOffset? revokedAt = null;
         if (passwordChanged || roleChanged)
         {
             var now = timeProvider.GetUtcNow();
+            revokedAt = now;
             var activeTokens = await db.RefreshTokens
                 .Where(t => t.UserId == normalized && t.RevokedAt == null)
                 .ToListAsync(cancellationToken);
@@ -182,6 +186,11 @@ public static class UserEndpoints
         db.EnqueueOutbox(new IdentityUserUpdated(user.UserId, user.FirstName, user.LastName, user.UserType));
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (revokedAt is not null)
+        {
+            await tokenRevocationStore.RevokeUserTokensAsync(user.UserId, revokedAt.Value, cancellationToken);
+        }
 
         return Results.Ok(ToDto(user));
     }
@@ -207,6 +216,8 @@ public static class UserEndpoints
     private static async Task<IResult> DeleteUserAsync(
         string userId,
         IdentityDbContext db,
+        ITokenRevocationStore tokenRevocationStore,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         var normalized = userId.Trim().ToUpperInvariant();
@@ -238,6 +249,7 @@ public static class UserEndpoints
         db.EnqueueOutbox(new IdentityUserDeleted(user.UserId));
 
         await db.SaveChangesAsync(cancellationToken);
+        await tokenRevocationStore.RevokeUserTokensAsync(user.UserId, timeProvider.GetUtcNow(), cancellationToken);
 
         return Results.NoContent();
     }

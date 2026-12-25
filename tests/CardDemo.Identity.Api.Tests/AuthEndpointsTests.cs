@@ -221,9 +221,14 @@ public sealed class AuthEndpointsTests
         var locked = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
         Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);
 
-        // Active refresh tokens are revoked when permanently locked.
+        // Active refresh tokens and existing access tokens are revoked immediately when permanently locked.
         var refreshResp = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(initialAuth.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", initialAuth.AccessToken);
+        var revokedMeResp = await client.GetAsync("/api/auth/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, revokedMeResp.StatusCode);
+        client.DefaultRequestHeaders.Authorization = null;
 
         // Remains locked even after 24 hours with the correct password.
         clock.Advance(TimeSpan.FromHours(24));
@@ -262,6 +267,59 @@ public sealed class AuthEndpointsTests
         Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_SoleRemainingUnlockedAdmin_IsCappedAtMaxTemporaryBackoffInsteadOfPermanentLock()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow.AddHours(-34).AddMinutes(-2));
+        await using var factory = new IdentityWebApplicationFactory(timeProvider: clock);
+
+        var admin1Pass = $"Admin1-{Guid.NewGuid():N}";
+        var admin2Pass = $"Admin2-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("ADMIN001", "Alice", "Admin", admin1Pass, 'A');
+        await factory.SeedUserAsync("ADMIN002", "Bob", "Admin", admin2Pass, 'A');
+
+        using var client = factory.CreateClient();
+
+        // With 2 unlocked admins, ADMIN001 can still progress all the way to permanent lock (423).
+        for (var i = 0; i < 3; i++)
+        {
+            var resp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", "wrong"));
+            Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", "wrong"))).StatusCode);
+        clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", "wrong"))).StatusCode);
+        clock.Advance(TimeSpan.FromHours(3) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", "wrong"))).StatusCode);
+        clock.Advance(TimeSpan.FromHours(6) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.Locked, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", "wrong"))).StatusCode);
+
+        // Now ADMIN002 is the sole remaining unlocked admin: failures past Stage 3 cap at 6h backoff (429), never 423.
+        for (var i = 0; i < 3; i++)
+        {
+            var resp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", "wrong"));
+            Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", "wrong"))).StatusCode);
+        clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", "wrong"))).StatusCode);
+        clock.Advance(TimeSpan.FromHours(3) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", "wrong"))).StatusCode);
+
+        // Attempt 7 (past 6h stage): capped at 6h temporary backoff instead of permanent lock.
+        clock.Advance(TimeSpan.FromHours(6) + TimeSpan.FromSeconds(1));
+        var capped = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", "wrong"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, capped.StatusCode);
+        Assert.Equal("21600", capped.Headers.RetryAfter?.Delta?.TotalSeconds.ToString());
+
+        // After the 6h backoff expires, ADMIN002 can sign in with the correct password.
+        clock.Advance(TimeSpan.FromHours(6) + TimeSpan.FromSeconds(1));
+        var recovered = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN002", admin2Pass));
+        Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);
     }
 
     private sealed class MutableTimeProvider(DateTimeOffset start) : TimeProvider

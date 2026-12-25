@@ -8,4 +8,5 @@ public static class CacheKeys
     public static string Card(string cardNum) => $"card:{cardNum}";
     public static string Xref(string cardNum) => $"xref:{cardNum}";
     public static string Menu(string role) => $"menu:{role}";
+    public static string RevokedUser(string userId) => $"auth:revoked:{userId.Trim().ToUpperInvariant()}";
 }

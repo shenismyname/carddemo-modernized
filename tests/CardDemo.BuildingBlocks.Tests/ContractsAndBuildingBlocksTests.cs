@@ -1,8 +1,11 @@
+using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Caching;
 using CardDemo.BuildingBlocks.Inbox;
+using CardDemo.BuildingBlocks.Messaging;
 using CardDemo.BuildingBlocks.Outbox;
 using CardDemo.Contracts;
 using CardDemo.Contracts.Events;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
@@ -60,6 +63,7 @@ public sealed class ContractsAndBuildingBlocksTests
         Assert.Equal("card:4000123456789012", CacheKeys.Card("4000123456789012"));
         Assert.Equal("xref:4000123456789012", CacheKeys.Xref("4000123456789012"));
         Assert.Equal("menu:Admin", CacheKeys.Menu(CardDemoRoles.Admin));
+        Assert.Equal("auth:revoked:ADMIN001", CacheKeys.RevokedUser("admin001"));
     }
 
     [Fact]
@@ -129,5 +133,42 @@ public sealed class ContractsAndBuildingBlocksTests
         Assert.True(await inbox.TryRecordAsync(evt.EventId));
         Assert.False(await inbox.TryRecordAsync(evt.EventId));
         Assert.True(await inbox.HasProcessedAsync(evt.EventId));
+    }
+
+    private sealed class StubEntityNameFormatter : IEntityNameFormatter
+    {
+        public string FormatEntityName<T>() => $"default:{typeof(T).Name}";
+    }
+
+    private sealed record NonEventMessage(string Value);
+
+    [Fact]
+    public void EventEntityNameFormatter_UsesEventTypeForConcreteEvents_AndDelegatesForAbstractAndNonEvents()
+    {
+        var formatter = new EventEntityNameFormatter(new StubEntityNameFormatter());
+
+        Assert.Equal("identity.user.created", formatter.FormatEntityName<IdentityUserCreated>());
+        Assert.Equal("transaction.posted", formatter.FormatEntityName<TransactionPosted>());
+        Assert.Equal("default:EventBase", formatter.FormatEntityName<EventBase>());
+        Assert.Equal("default:IEvent", formatter.FormatEntityName<IEvent>());
+        Assert.Equal("default:NonEventMessage", formatter.FormatEntityName<NonEventMessage>());
+    }
+
+    [Fact]
+    public async Task RedisTokenRevocationStore_RejectsTokensIssuedAtOrBeforeRevocation_AllowsNewerTokens()
+    {
+        IDistributedCache distributed = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var cache = new RedisCacheService(distributed);
+        var store = new RedisTokenRevocationStore(Options.Create(new JwtOptions { AccessTokenMinutes = 15 }), cache);
+
+        var t0 = DateTimeOffset.UtcNow;
+        Assert.False(await store.IsTokenRevokedAsync("ADMIN001", t0.ToUnixTimeMilliseconds()));
+
+        await store.RevokeUserTokensAsync("admin001", t0);
+
+        Assert.True(await store.IsTokenRevokedAsync("ADMIN001", t0.AddMilliseconds(-500).ToUnixTimeMilliseconds()));
+        Assert.True(await store.IsTokenRevokedAsync("ADMIN001", t0.ToUnixTimeMilliseconds()));
+        Assert.False(await store.IsTokenRevokedAsync("ADMIN001", t0.AddMilliseconds(1).ToUnixTimeMilliseconds()));
+        Assert.False(await store.IsTokenRevokedAsync("OTHER001", t0.ToUnixTimeMilliseconds()));
     }
 }

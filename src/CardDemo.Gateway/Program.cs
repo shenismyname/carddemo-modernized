@@ -1,10 +1,16 @@
 using CardDemo.BuildingBlocks.Auth;
+using CardDemo.BuildingBlocks.Caching;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Redis")))
+{
+    builder.Services.AddCardDemoRedisCache(builder.Configuration);
+}
 
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
 {

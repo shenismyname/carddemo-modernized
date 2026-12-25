@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CardDemo.BuildingBlocks.Auth;
 using CardDemo.Contracts;
 using CardDemo.Identity.Api.Data;
 using CardDemo.Identity.Api.Dtos;
@@ -36,6 +37,7 @@ public static class AuthEndpoints
         IdentityDbContext db,
         IPasswordHasher<User> passwordHasher,
         ITokenService tokenService,
+        ITokenRevocationStore tokenRevocationStore,
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
@@ -73,12 +75,24 @@ public static class AuthEndpoints
         var verification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
-            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
+            var allowPermanentLock = true;
+            if (char.ToUpperInvariant(user.UserType) == 'A'
+                && user.LockoutStage >= LoginLockoutPolicy.BackoffDurations.Length)
+            {
+                allowPermanentLock = await db.Users.AnyAsync(
+                    u => u.UserId != user.UserId
+                        && (u.UserType == 'A' || u.UserType == 'a')
+                        && !u.IsLocked,
+                    cancellationToken);
+            }
+
+            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now, allowPermanentLock);
             await db.SaveChangesAsync(cancellationToken);
 
             if (outcome == LoginLockoutOutcome.PermanentLock)
             {
                 await RevokeActiveRefreshTokensAsync(db, user.UserId, now, cancellationToken);
+                await tokenRevocationStore.RevokeUserTokensAsync(user.UserId, now, cancellationToken);
             }
 
             return outcome switch
