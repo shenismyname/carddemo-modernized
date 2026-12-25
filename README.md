@@ -148,6 +148,7 @@ set -a && source deploy/.env && set +a
 | `CARDDEMO_E2E_PASSWORD` | Yes (when E2E runs) | `Identity__BootstrapAdmin__Password` | Login password supplied via environment variable (never hardcoded). |
 | `CARDDEMO_E2E_TIMEOUT_SECONDS` | Optional | `30` | Max bounded polling timeout for eventual-consistency assertions. |
 | `CARDDEMO_E2E_CHECK_SERVICE_PORTS` | Optional | `true` | Set to `false` when targeting a remote gateway without direct access to `localhost:5001`–`5006`. |
+| `E2E_PASSWORD` | For Playwright UI E2E | `SeedData__DefaultUserPassword` | Password for seeded users when running `npx playwright test` in `src/web/` (never hardcoded). |
 
 #### Running in CI
 
