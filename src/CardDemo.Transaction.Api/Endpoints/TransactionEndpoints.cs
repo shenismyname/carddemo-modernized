@@ -82,12 +82,14 @@ public static class TransactionEndpoints
 
         if (from.HasValue)
         {
-            query = query.Where(t => t.OrigTs >= from.Value);
+            var fromUtc = from.Value.ToUniversalTime();
+            query = query.Where(t => t.OrigTs >= fromUtc);
         }
 
         if (to.HasValue)
         {
-            query = query.Where(t => t.OrigTs <= to.Value);
+            var toUtc = to.Value.ToUniversalTime();
+            query = query.Where(t => t.OrigTs <= toUtc);
         }
 
         var total = await query.CountAsync(ct);
@@ -245,8 +247,8 @@ public static class TransactionEndpoints
             MerchantCity = NormalizeOptional(request.MerchantCity),
             MerchantZip = NormalizeOptional(request.MerchantZip),
             CardNum = projection.CardNum.Trim(),
-            OrigTs = request.OrigTs ?? now,
-            ProcTs = request.ProcTs ?? now
+            OrigTs = (request.OrigTs ?? now).ToUniversalTime(),
+            ProcTs = (request.ProcTs ?? now).ToUniversalTime()
         };
 
         var isRelational = db.Database.IsRelational();

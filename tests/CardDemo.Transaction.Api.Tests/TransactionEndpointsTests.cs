@@ -131,6 +131,22 @@ public sealed class TransactionEndpointsTests
         Assert.Equal("Purchase", fetched.TypeDescription);
         Assert.Equal("Regular Sales Draft", fetched.CategoryDescription);
 
+        // Verify non-UTC offset timestamps are normalized to UTC
+        var localOrig = new DateTimeOffset(2026, 12, 25, 18, 0, 0, TimeSpan.FromHours(8));
+        var localProc = new DateTimeOffset(2026, 12, 25, 18, 5, 0, TimeSpan.FromHours(8));
+        var localResp = await client.PostAsJsonAsync("/api/transactions", createReq with
+        {
+            TranId = "0000000000000998",
+            OrigTs = localOrig,
+            ProcTs = localProc
+        });
+        Assert.Equal(HttpStatusCode.Created, localResp.StatusCode);
+        var localCreated = await localResp.Content.ReadFromJsonAsync<TransactionResponse>(JsonOptions);
+        Assert.NotNull(localCreated);
+        Assert.Equal(TimeSpan.Zero, localCreated.OrigTs.Offset);
+        Assert.Equal(TimeSpan.Zero, localCreated.ProcTs.Offset);
+        Assert.Equal(localOrig.ToUniversalTime(), localCreated.OrigTs);
+
         // GET non-existent transaction returns 404
         var missingResp = await client.GetAsync("/api/transactions/9999999999999999");
         Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
