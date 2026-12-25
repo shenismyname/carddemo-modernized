@@ -73,7 +73,8 @@ public static class AuthEndpoints
         var verification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
-            var outcome = await RecordFailedLoginWithRetryAsync(db, user, now, cancellationToken);
+            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
+            await db.SaveChangesAsync(cancellationToken);
 
             if (outcome == LoginLockoutOutcome.PermanentLock)
             {
@@ -115,39 +116,6 @@ public static class AuthEndpoints
             refreshToken.PlaintextToken,
             refreshToken.ExpiresAt,
             ToProfile(user)));
-    }
-
-    private static async Task<LoginLockoutOutcome> RecordFailedLoginWithRetryAsync(
-        IdentityDbContext db,
-        User user,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            if (user.IsLocked)
-            {
-                return LoginLockoutOutcome.PermanentLock;
-            }
-
-            if (user.LockoutUntil is not null && user.LockoutUntil > now)
-            {
-                return LoginLockoutOutcome.TemporaryBackoff;
-            }
-
-            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return outcome;
-            }
-            catch (DbUpdateConcurrencyException) when (attempt < 2)
-            {
-                await db.Entry(user).ReloadAsync(cancellationToken);
-            }
-        }
-
-        return LoginLockoutPolicy.RecordFailedAttempt(user, now);
     }
 
     private static async Task RevokeActiveRefreshTokensAsync(
