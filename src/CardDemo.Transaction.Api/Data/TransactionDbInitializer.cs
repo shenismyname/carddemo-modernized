@@ -39,6 +39,64 @@ public static class TransactionDbInitializer
         new() { TypeCd = "07", CatCd = 1, Description = "Sales draft credit adjustment" }
     ];
 
+    // Disclosure group rates from legacy AWS CardDemo app/data/ASCII/discgrp.txt.
+    private static readonly DisclosureGroup[] DefaultDisclosureGroups =
+    [
+        new() { AcctGroupId = "A000000000", TypeCd = "01", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "01", CatCd = 2, InterestRate = 25.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "01", CatCd = 3, InterestRate = 25.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "01", CatCd = 4, InterestRate = 25.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "02", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "02", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "02", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "03", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "03", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "03", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "04", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "04", CatCd = 2, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "04", CatCd = 3, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "05", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "06", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "06", CatCd = 2, InterestRate = 15.00m },
+        new() { AcctGroupId = "A000000000", TypeCd = "07", CatCd = 1, InterestRate = 15.00m },
+
+        new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 2, InterestRate = 25.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 3, InterestRate = 25.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 4, InterestRate = 25.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "02", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "02", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "02", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "03", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "03", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "03", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "04", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "04", CatCd = 2, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "04", CatCd = 3, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "05", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "06", CatCd = 1, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "06", CatCd = 2, InterestRate = 15.00m },
+        new() { AcctGroupId = "DEFAULT", TypeCd = "07", CatCd = 1, InterestRate = 0.00m },
+
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "01", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "01", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "01", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "01", CatCd = 4, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "02", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "02", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "02", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "03", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "03", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "03", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "04", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "04", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "04", CatCd = 3, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "05", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "06", CatCd = 1, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "06", CatCd = 2, InterestRate = 0.00m },
+        new() { AcctGroupId = "ZEROAPR", TypeCd = "07", CatCd = 1, InterestRate = 0.00m }
+    ];
+
     public static async Task InitializeAsync(
         IServiceProvider services,
         CancellationToken cancellationToken = default)
@@ -110,6 +168,34 @@ public static class TransactionDbInitializer
         }
 
         if (addedCategories)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var existingGroups = await db.DisclosureGroups
+            .AsNoTracking()
+            .Select(g => new { g.AcctGroupId, g.TypeCd, g.CatCd })
+            .ToListAsync(cancellationToken);
+        var groupSet = new HashSet<(string AcctGroupId, string TypeCd, int CatCd)>(
+            existingGroups.Select(g => (g.AcctGroupId.Trim(), g.TypeCd.Trim(), g.CatCd)));
+
+        var addedGroups = false;
+        foreach (var grp in DefaultDisclosureGroups)
+        {
+            if (groupSet.Add((grp.AcctGroupId, grp.TypeCd, grp.CatCd)))
+            {
+                db.DisclosureGroups.Add(new DisclosureGroup
+                {
+                    AcctGroupId = grp.AcctGroupId,
+                    TypeCd = grp.TypeCd,
+                    CatCd = grp.CatCd,
+                    InterestRate = grp.InterestRate
+                });
+                addedGroups = true;
+            }
+        }
+
+        if (addedGroups)
         {
             await db.SaveChangesAsync(cancellationToken);
         }

@@ -71,6 +71,60 @@ namespace CardDemo.Reporting.Api.Data.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("CardDemo.Reporting.Api.Entities.BatchJobRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("JobName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("job_name");
+
+                    b.Property<int>("ProcessedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_count");
+
+                    b.Property<int>("RejectedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected_count");
+
+                    b.Property<string>("RunKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("run_key");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobName", "RunKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_batch_job_runs_job_name_run_key");
+
+                    b.ToTable("batch_job_runs", (string)null);
+                });
+
             modelBuilder.Entity("CardDemo.Reporting.Api.Entities.BatchPostingRun", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -384,6 +438,10 @@ namespace CardDemo.Reporting.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("generated_at");
 
+                    b.Property<string>("HtmlContent")
+                        .HasColumnType("text")
+                        .HasColumnName("html_content");
+
                     b.Property<decimal>("OpeningBal")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
@@ -402,6 +460,10 @@ namespace CardDemo.Reporting.Api.Data.Migrations
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("date")
                         .HasColumnName("period_start");
+
+                    b.Property<string>("PlainTextContent")
+                        .HasColumnType("text")
+                        .HasColumnName("plain_text_content");
 
                     b.Property<string>("StatementUrl")
                         .HasMaxLength(500)

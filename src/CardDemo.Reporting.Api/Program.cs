@@ -2,6 +2,7 @@ using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Caching;
 using CardDemo.BuildingBlocks.Inbox;
 using CardDemo.BuildingBlocks.Messaging;
+using CardDemo.Reporting.Api.Batch;
 using CardDemo.Reporting.Api.Consumers;
 using CardDemo.Reporting.Api.Data;
 using CardDemo.Reporting.Api.Endpoints;
@@ -33,6 +34,11 @@ builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 builder.Services.AddCardDemoOutboxPublisher<ReportingDbContext>(builder.Configuration);
 builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
+builder.Services.Configure<ReportingBatchOptions>(
+    builder.Configuration.GetSection(ReportingBatchOptions.SectionName));
+builder.Services.AddScoped<StatementGenerationJob>();
+builder.Services.AddHostedService<ReportingBatchSchedulerService>();
+
 var app = builder.Build();
 
 await ReportingDbInitializer.InitializeAsync(app.Services);
@@ -44,6 +50,7 @@ app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "CardDemo.Reporting.Api", status = "ok" }));
 app.MapReportEndpoints();
 app.MapStatementEndpoints();
+app.MapReportingBatchEndpoints();
 
 app.Run();
 
