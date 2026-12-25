@@ -338,7 +338,7 @@ carddemo-modernized/
 ## 9. Execution Phases
 
 - [x] 1. Scaffold solution + `CardDemo.Contracts` event DTOs + `CardDemo.BuildingBlocks` + docker-compose infra.
-- [ ] 2. Identity service + Angular login / shell / role menus.
+- [x] 2. Identity service + Angular login / shell / role menus.
 - [ ] 3. Account service CRUD + `account.*` events.
 - [ ] 4. Card service CRUD + account event projections.
 - [ ] 5. Transaction service list / view / add + card projections + `transaction.posted`.
