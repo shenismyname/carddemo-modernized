@@ -151,7 +151,18 @@ public sealed class DailyPostingJob(
                 continue;
             }
 
-            var tranId = requestedTranId ?? await db.NextTransactionIdAsync(ct);
+            string tranId;
+            if (requestedTranId is not null)
+            {
+                tranId = requestedTranId;
+            }
+            else
+            {
+                do
+                {
+                    tranId = await db.NextTransactionIdAsync(ct);
+                } while (existingTranIds.Contains(tranId));
+            }
             existingTranIds.Add(tranId);
 
             var posted = new Entities.Transaction
