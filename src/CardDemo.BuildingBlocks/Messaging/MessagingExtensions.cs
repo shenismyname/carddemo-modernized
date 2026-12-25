@@ -22,7 +22,7 @@ internal sealed class EventEntityNameFormatter(IEntityNameFormatter original) : 
 {
     public string FormatEntityName<T>()
     {
-        if (typeof(IEvent).IsAssignableFrom(typeof(T)))
+        if (!typeof(T).IsAbstract && !typeof(T).IsInterface && typeof(IEvent).IsAssignableFrom(typeof(T)))
         {
             return EventTypeRegistry.GetEventTypeName(typeof(T));
         }
