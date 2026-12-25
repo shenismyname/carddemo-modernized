@@ -133,4 +133,22 @@ public sealed class AuthEndpointsTests
         var afterLogoutResp = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(rotated.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, afterLogoutResp.StatusCode);
     }
+
+    [Fact]
+    public async Task Initializer_BootstrapsFirstAdmin_WhenConfigured()
+    {
+        var bootstrapPass = $"Boot-{Guid.NewGuid():N}";
+        await using var factory = new IdentityWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["Identity:BootstrapAdmin:UserId"] = "BOOTADM1",
+            ["Identity:BootstrapAdmin:Password"] = bootstrapPass
+        });
+
+        using var client = factory.CreateClient();
+        var loginResp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("BOOTADM1", bootstrapPass));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var auth = await loginResp.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(auth);
+        Assert.Equal(CardDemoRoles.Admin, auth.User.Role);
+    }
 }

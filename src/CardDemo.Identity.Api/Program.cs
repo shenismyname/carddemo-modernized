@@ -42,6 +42,8 @@ app.MapGet("/", () => Results.Ok(new { service = "CardDemo.Identity.Api", status
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
 
+await IdentityDbInitializer.InitializeAsync(app.Services, app.Configuration);
+
 app.Run();
 
 public partial class Program;

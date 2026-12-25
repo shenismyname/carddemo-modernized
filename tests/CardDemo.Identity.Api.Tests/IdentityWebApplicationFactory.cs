@@ -15,7 +15,8 @@ using Microsoft.Extensions.Hosting;
 
 namespace CardDemo.Identity.Api.Tests;
 
-public sealed class IdentityWebApplicationFactory : WebApplicationFactory<Program>
+public sealed class IdentityWebApplicationFactory(IReadOnlyDictionary<string, string?>? extraSettings = null)
+    : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"identity-tests-{Guid.NewGuid():N}";
     private readonly string _signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -28,6 +29,14 @@ public sealed class IdentityWebApplicationFactory : WebApplicationFactory<Progra
         builder.UseSetting("Jwt:SigningKey", _signingKey);
         builder.UseSetting("Jwt:AccessTokenMinutes", "15");
         builder.UseSetting("Jwt:RefreshTokenDays", "7");
+
+        if (extraSettings is not null)
+        {
+            foreach (var (key, value) in extraSettings)
+            {
+                builder.UseSetting(key, value);
+            }
+        }
 
         builder.ConfigureServices(services =>
         {
