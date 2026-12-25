@@ -106,8 +106,7 @@ public static class CustomerEndpoints
         }
         else
         {
-            var maxId = await db.Customers.Select(c => (long?)c.CustId).MaxAsync(ct) ?? 0L;
-            custId = maxId + 1;
+            custId = await db.NextCustomerIdAsync(ct);
         }
 
         var customer = new Customer

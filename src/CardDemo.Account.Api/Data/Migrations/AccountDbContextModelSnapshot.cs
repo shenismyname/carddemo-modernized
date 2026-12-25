@@ -22,6 +22,10 @@ namespace CardDemo.Account.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("accounts_acct_id_seq");
+
+            modelBuilder.HasSequence("customers_cust_id_seq");
+
             modelBuilder.Entity("CardDemo.Account.Api.Entities.Account", b =>
                 {
                     b.Property<long>("AcctId")

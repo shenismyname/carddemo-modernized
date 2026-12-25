@@ -8,14 +8,56 @@ namespace CardDemo.Account.Api.Data;
 public sealed class AccountDbContext(DbContextOptions<AccountDbContext> options)
     : DbContext(options), IMessagingDbContext
 {
+    public const string AccountIdSequenceName = "accounts_acct_id_seq";
+    public const string CustomerIdSequenceName = "customers_cust_id_seq";
+
+    private static long _inMemoryAccountIdSeq;
+    private static long _inMemoryCustomerIdSeq;
+
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Entities.Account> Accounts => Set<Entities.Account>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
+    public async Task<long> NextAccountIdAsync(CancellationToken cancellationToken = default)
+    {
+        while (true)
+        {
+            var nextId = Database.IsNpgsql()
+                ? await Database.SqlQueryRaw<long>($"SELECT nextval('{AccountIdSequenceName}') AS \"Value\"").SingleAsync(cancellationToken)
+                : Interlocked.Increment(ref _inMemoryAccountIdSeq);
+
+            if (!await Accounts.AnyAsync(a => a.AcctId == nextId, cancellationToken))
+            {
+                return nextId;
+            }
+        }
+    }
+
+    public async Task<long> NextCustomerIdAsync(CancellationToken cancellationToken = default)
+    {
+        while (true)
+        {
+            var nextId = Database.IsNpgsql()
+                ? await Database.SqlQueryRaw<long>($"SELECT nextval('{CustomerIdSequenceName}') AS \"Value\"").SingleAsync(cancellationToken)
+                : Interlocked.Increment(ref _inMemoryCustomerIdSeq);
+
+            if (!await Customers.AnyAsync(c => c.CustId == nextId, cancellationToken))
+            {
+                return nextId;
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var isNpgsql = Database.IsNpgsql();
+
+        if (isNpgsql)
+        {
+            modelBuilder.HasSequence<long>(AccountIdSequenceName).StartsAt(1).IncrementsBy(1);
+            modelBuilder.HasSequence<long>(CustomerIdSequenceName).StartsAt(1).IncrementsBy(1);
+        }
 
         modelBuilder.Entity<Customer>(b =>
         {

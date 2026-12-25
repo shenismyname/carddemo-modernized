@@ -111,8 +111,7 @@ public static class AccountEndpoints
         }
         else
         {
-            var maxId = await db.Accounts.Select(a => (long?)a.AcctId).MaxAsync(ct) ?? 0L;
-            acctId = maxId + 1;
+            acctId = await db.NextAccountIdAsync(ct);
         }
 
         var account = new Entities.Account
