@@ -337,14 +337,14 @@ carddemo-modernized/
 
 ## 9. Execution Phases
 
-1. Scaffold solution + `CardDemo.Contracts` event DTOs + `CardDemo.BuildingBlocks` + docker-compose infra.
-2. Identity service + Angular login / shell / role menus.
-3. Account service CRUD + `account.*` events.
-4. Card service CRUD + account event projections.
-5. Transaction service list / view / add + card projections + `transaction.posted`.
-6. Payment service + `payment.billpaid`.
-7. Reporting service consumers + report endpoint.
-8. Batch workers for posting / interest / statements (replacing JCL `POSTTRAN`, `INTCALC`, `CBSTM03*`).
-9. ETL loaders for CBEXPORT flat files (`app/cpy/CVEXPORT*`, `app/data/`).
-10. Angular screens for all routes via the YARP gateway.
-11. docker-compose E2E verification: create account → card projection → post transaction → balance update, via integration tests and curl against running services.
+- [x] 1. Scaffold solution + `CardDemo.Contracts` event DTOs + `CardDemo.BuildingBlocks` + docker-compose infra.
+- [ ] 2. Identity service + Angular login / shell / role menus.
+- [ ] 3. Account service CRUD + `account.*` events.
+- [ ] 4. Card service CRUD + account event projections.
+- [ ] 5. Transaction service list / view / add + card projections + `transaction.posted`.
+- [ ] 6. Payment service + `payment.billpaid`.
+- [ ] 7. Reporting service consumers + report endpoint.
+- [ ] 8. Batch workers for posting / interest / statements (replacing JCL `POSTTRAN`, `INTCALC`, `CBSTM03*`).
+- [ ] 9. ETL loaders for CBEXPORT flat files (`app/cpy/CVEXPORT*`, `app/data/`).
+- [ ] 10. Angular screens for all routes via the YARP gateway.
+- [ ] 11. docker-compose E2E verification: create account → card projection → post transaction → balance update, via integration tests and curl against running services.
