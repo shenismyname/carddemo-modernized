@@ -3,7 +3,8 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../core/services/user.service';
 import { StatusMessageService } from '../../core/services/status-message.service';
-import { PagedUsersResponse } from '../../core/models/user.models';
+import { PagedUsersResponse, UserDto } from '../../core/models/user.models';
+import { extractApiError } from '../../shared/api-error.util';
 
 @Component({
   selector: 'app-user-list',
@@ -38,6 +39,7 @@ import { PagedUsersResponse } from '../../core/models/user.models';
                 <th>First Name</th>
                 <th>Last Name</th>
                 <th>Type</th>
+                <th>Lockout Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -52,14 +54,33 @@ import { PagedUsersResponse } from '../../core/models/user.models';
                       {{ u.userType }} · {{ u.role }}
                     </span>
                   </td>
+                  <td>
+                    @if (isUserLocked(u)) {
+                      <span class="badge badge-locked">
+                        {{ u.isLocked ? 'Locked' : 'Temporarily Locked' }}
+                      </span>
+                    } @else {
+                      <span class="badge badge-active">Active</span>
+                    }
+                  </td>
                   <td class="row-actions">
+                    @if (isUserLocked(u)) {
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        [disabled]="unlockingUserId() === u.userId"
+                        (click)="unlockUser(u)"
+                      >
+                        {{ unlockingUserId() === u.userId ? 'Unlocking...' : 'Unlock' }}
+                      </button>
+                    }
                     <a [routerLink]="['/admin/users', u.userId]" class="btn">Update</a>
                     <a [routerLink]="['/admin/users', u.userId, 'delete']" class="btn btn-danger">Delete</a>
                   </td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="muted">No users found.</td>
+                  <td colspan="6" class="muted">No users found.</td>
                 </tr>
               }
             </tbody>
@@ -81,21 +102,6 @@ import { PagedUsersResponse } from '../../core/models/user.models';
     </div>
   `,
   styles: [`
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 1.25rem;
-      flex-wrap: wrap;
-    }
-    .screen-id {
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      color: var(--accent);
-    }
-    h1 { margin: 0.15rem 0 0; font-size: 1.4rem; }
-    .actions { display: flex; gap: 0.5rem; }
     .search-row {
       display: flex;
       gap: 0.5rem;
@@ -125,15 +131,6 @@ import { PagedUsersResponse } from '../../core/models/user.models';
       color: var(--muted);
       font-weight: 600;
     }
-    .mono { font-family: var(--mono); }
-    .row-actions { display: flex; gap: 0.45rem; }
-    .pager {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 1rem;
-    }
-    .muted { color: var(--muted); }
   `]
 })
 export class UserListComponent implements OnInit {
@@ -142,6 +139,7 @@ export class UserListComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   readonly loading = signal(true);
+  readonly unlockingUserId = signal<string | null>(null);
   readonly paged = signal<PagedUsersResponse | null>(null);
   readonly searchForm = this.fb.nonNullable.group({ search: [''] });
 
@@ -151,6 +149,33 @@ export class UserListComponent implements OnInit {
 
   onSearch(): void {
     this.loadPage(1);
+  }
+
+  isUserLocked(user: UserDto): boolean {
+    if (user.isLocked) {
+      return true;
+    }
+    if (user.lockoutUntil) {
+      const ts = Date.parse(user.lockoutUntil);
+      return !Number.isNaN(ts) && ts > Date.now();
+    }
+    return false;
+  }
+
+  unlockUser(user: UserDto): void {
+    const currentPage = this.paged()?.page ?? 1;
+    this.unlockingUserId.set(user.userId);
+    this.userService.unlock(user.userId).subscribe({
+      next: () => {
+        this.unlockingUserId.set(null);
+        this.status.success(`User '${user.userId}' unlocked.`);
+        this.loadPage(currentPage);
+      },
+      error: err => {
+        this.unlockingUserId.set(null);
+        this.status.error(extractApiError(err, `Failed to unlock user '${user.userId}'.`));
+      }
+    });
   }
 
   loadPage(page: number): void {

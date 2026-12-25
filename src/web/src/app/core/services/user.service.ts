@@ -32,4 +32,8 @@ export class UserService {
   delete(userId: string): Observable<void> {
     return this.http.delete<void>(`/api/users/${encodeURIComponent(userId)}`);
   }
+
+  unlock(userId: string): Observable<void> {
+    return this.http.post<void>(`/api/users/${encodeURIComponent(userId)}/unlock`, {});
+  }
 }
