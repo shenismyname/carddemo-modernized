@@ -126,6 +126,10 @@ public sealed class UserEndpointsTests
             "TOOLONGID99", "First", "Last", "TempPass1", "U"));
         Assert.Equal(HttpStatusCode.BadRequest, tooLongId.StatusCode);
 
+        var slashId = await client.PostAsJsonAsync("/api/users", new CreateUserRequest(
+            "OPS/QA", "First", "Last", "TempPass1", "U"));
+        Assert.Equal(HttpStatusCode.BadRequest, slashId.StatusCode);
+
         var invalidType = await client.PostAsJsonAsync("/api/users", new CreateUserRequest(
             "USR200", "First", "Last", "TempPass1", "X"));
         Assert.Equal(HttpStatusCode.BadRequest, invalidType.StatusCode);

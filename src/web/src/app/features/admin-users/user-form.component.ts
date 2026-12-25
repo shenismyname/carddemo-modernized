@@ -100,7 +100,7 @@ export class UserFormComponent implements OnInit {
   readonly saving = signal(false);
 
   readonly form = this.fb.nonNullable.group({
-    userId: ['', [Validators.required, Validators.maxLength(8)]],
+    userId: ['', [Validators.required, Validators.maxLength(8), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
     firstName: ['', [Validators.required, Validators.maxLength(20)]],
     lastName: ['', [Validators.required, Validators.maxLength(20)]],
     password: ['', [Validators.required, Validators.maxLength(64)]],

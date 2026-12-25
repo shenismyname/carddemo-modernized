@@ -241,6 +241,11 @@ public static class UserEndpoints
             return "User ID must be at most 8 characters.";
         }
 
+        if (!userId.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+        {
+            return "User ID may contain only letters, digits, underscores, and hyphens.";
+        }
+
         if (string.IsNullOrWhiteSpace(request.Password))
         {
             return "Password can not be empty.";
