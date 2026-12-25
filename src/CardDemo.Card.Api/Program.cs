@@ -1,26 +1,46 @@
 using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Caching;
+using CardDemo.BuildingBlocks.Inbox;
 using CardDemo.BuildingBlocks.Messaging;
+using CardDemo.Card.Api.Consumers;
+using CardDemo.Card.Api.Data;
+using CardDemo.Card.Api.Endpoints;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
+builder.Services.AddDbContext<CardDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<IInboxStore, EfInboxStore<CardDbContext>>();
 builder.Services.AddCardDemoRedisCache(builder.Configuration);
-builder.Services.AddCardDemoMessaging(builder.Configuration);
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
-    builder.Services.AddCardDemoJwtAuth(builder.Configuration);
-}
+    bus.AddConsumer<AccountUpsertedConsumer>();
+    bus.AddConsumer<CardUpsertedCacheInvalidationConsumer>();
+    bus.AddConsumer<CardXrefUpsertedCacheInvalidationConsumer>();
+});
+builder.Services.AddCardDemoOutboxPublisher<CardDbContext>(builder.Configuration);
+builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
 var app = builder.Build();
 
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+using (var scope = app.Services.CreateScope())
 {
-    app.UseAuthentication();
-    app.UseAuthorization();
+    var db = scope.ServiceProvider.GetRequiredService<CardDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "CardDemo.Card.Api", status = "ok" }));
+app.MapCardEndpoints();
 
 app.Run();
+
+public partial class Program;
