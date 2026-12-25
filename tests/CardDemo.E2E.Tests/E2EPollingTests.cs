@@ -38,4 +38,22 @@ public sealed class E2EPollingTests
         Assert.Contains("never-ready probe", ex.Message);
         Assert.Contains("still-waiting", ex.Message);
     }
+
+    [Theory]
+    [InlineData("http://localhost:5000")]
+    [InlineData("http://127.0.0.1:5000")]
+    [InlineData("https://gateway.example.com")]
+    public void ValidateGatewayUri_AllowsLoopbackHttpAndRemoteHttps(string url)
+    {
+        var uri = E2EConfiguration.ValidateGatewayUri(url);
+        Assert.NotNull(uri);
+    }
+
+    [Theory]
+    [InlineData("http://gateway.example.com")]
+    [InlineData("http://10.0.0.5:5000")]
+    public void ValidateGatewayUri_RejectsRemotePlaintextHttp(string url)
+    {
+        Assert.Throws<InvalidOperationException>(() => E2EConfiguration.ValidateGatewayUri(url));
+    }
 }

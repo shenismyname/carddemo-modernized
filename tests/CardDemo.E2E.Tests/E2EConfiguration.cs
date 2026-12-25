@@ -16,6 +16,8 @@ public sealed record E2EConfiguration(
             ? "http://localhost:5000"
             : gatewayRaw.TrimEnd('/');
 
+        var gatewayUri = ValidateGatewayUri(gatewayUrl);
+
         var userId = FirstNonEmpty(
             Environment.GetEnvironmentVariable("CARDDEMO_E2E_USER_ID"),
             Environment.GetEnvironmentVariable("Identity__BootstrapAdmin__UserId"),
@@ -53,13 +55,34 @@ public sealed record E2EConfiguration(
         };
 
         return new E2EConfiguration(
-            new Uri($"{gatewayUrl}/"),
+            gatewayUri,
             userId,
             password,
             TimeSpan.FromSeconds(timeoutSeconds),
             TimeSpan.FromMilliseconds(250),
             checkServicePorts,
             serviceHealthUris);
+    }
+
+    public static Uri ValidateGatewayUri(string gatewayUrl)
+    {
+        if (!Uri.TryCreate($"{gatewayUrl.TrimEnd('/')}/", UriKind.Absolute, out var uri))
+        {
+            throw new InvalidOperationException($"Invalid CARDDEMO_GATEWAY_URL '{gatewayUrl}'.");
+        }
+
+        if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            return uri;
+        }
+
+        if (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) && uri.IsLoopback)
+        {
+            return uri;
+        }
+
+        throw new InvalidOperationException(
+            $"Refusing to send E2E credentials over non-HTTPS URI '{gatewayUrl}'. Use https:// for non-loopback targets.");
     }
 
     private static string FirstNonEmpty(params string?[] candidates)
