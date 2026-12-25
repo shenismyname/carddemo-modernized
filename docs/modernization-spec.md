@@ -353,7 +353,7 @@ carddemo-modernized/
 - [x] 3. Account service CRUD + `account.*` events.
 - [x] 4. Card service CRUD + account event projections.
 - [x] 5. Transaction service list / view / add + card projections + `transaction.posted`.
-- [ ] 6. Payment service + `payment.billpaid`.
+- [x] 6. Payment service + `payment.billpaid`.
 - [ ] 7. Reporting service consumers + report endpoint.
 - [ ] 8. Batch workers for posting / interest / statements (replacing JCL `POSTTRAN`, `INTCALC`, `CBSTM03*`).
 - [ ] 9. ETL loaders for CBEXPORT flat files (`app/cpy/CVEXPORT*`, `app/data/`).
