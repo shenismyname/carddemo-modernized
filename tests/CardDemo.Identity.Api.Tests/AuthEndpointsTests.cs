@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using CardDemo.BuildingBlocks.Caching;
 using CardDemo.Contracts;
+using CardDemo.Identity.Api.Data;
 using CardDemo.Identity.Api.Dtos;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -166,6 +168,29 @@ public sealed class AuthEndpointsTests
         });
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+    }
+
+    [Fact]
+    public async Task Initializer_SkipsBootstrapAdmin_WhenAdminAlreadyExists()
+    {
+        await using var factory = new IdentityWebApplicationFactory();
+        var existingPass = $"Exist-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("EXISTADM", "Existing", "Admin", existingPass, 'A');
+
+        var bootstrapConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Identity:BootstrapAdmin:UserId"] = "BOOTADM2",
+                ["Identity:BootstrapAdmin:Password"] = $"Boot-{Guid.NewGuid():N}"
+            })
+            .Build();
+
+        await IdentityDbInitializer.InitializeAsync(factory.Services, bootstrapConfig);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        Assert.NotNull(await db.Users.FindAsync("EXISTADM"));
+        Assert.Null(await db.Users.FindAsync("BOOTADM2"));
     }
 
     [Fact]

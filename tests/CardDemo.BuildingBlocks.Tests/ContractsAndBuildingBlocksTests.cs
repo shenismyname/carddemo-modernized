@@ -9,6 +9,9 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -203,5 +206,132 @@ public sealed class ContractsAndBuildingBlocksTests
         await store.RevokeUserTokensAsync("ADMIN001", DateTimeOffset.UtcNow);
 
         Assert.Equal(TimeSpan.FromMinutes(17), recordingCache.LastTtl);
+    }
+
+    [Fact]
+    public void EventTypeRegistry_ThrowsOnUnknownName_AndUnregisteredType()
+    {
+        Assert.Throws<InvalidOperationException>(() => EventTypeRegistry.Resolve("unknown.event.name"));
+        Assert.Throws<InvalidOperationException>(() => EventTypeRegistry.GetEventTypeName(typeof(NonEventMessage)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("short-key-under-32-characters!!")]
+    public void AddCardDemoJwtAuth_ThrowsWhenSigningKeyMissingOrTooShort(string? signingKey)
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:SigningKey"] = signingKey
+            })
+            .Build();
+
+        Assert.Throws<InvalidOperationException>(() => services.AddCardDemoJwtAuth(config));
+    }
+
+    private sealed class RecordingPublishEndpoint : IPublishEndpoint
+    {
+        public List<(object Message, Type MessageType)> Published { get; } = [];
+
+        public ConnectHandle ConnectPublishObserver(IPublishObserver observer) =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(T message, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(T message, IPipe<PublishContext<T>> publishPipe, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(T message, IPipe<PublishContext> publishPipe, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+
+        public Task Publish(object message, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
+        public Task Publish(object message, IPipe<PublishContext> publishPipe, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
+        public Task Publish(object message, Type messageType, CancellationToken cancellationToken = default)
+        {
+            Published.Add((message, messageType));
+            return Task.CompletedTask;
+        }
+
+        public Task Publish(object message, Type messageType, IPipe<PublishContext> publishPipe, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(object values, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(object values, IPipe<PublishContext<T>> publishPipe, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+
+        public Task Publish<T>(object values, IPipe<PublishContext> publishPipe, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotImplementedException();
+    }
+
+    [Fact]
+    public async Task OutboxPublisherService_PublishesPendingMessagesInOrder_AndStampsPublishedAt()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var publishEndpoint = new RecordingPublishEndpoint();
+
+        var services = new ServiceCollection();
+        services.AddDbContext<TestMessagingDbContext>(o => o.UseInMemoryDatabase(dbName));
+        services.AddSingleton<IPublishEndpoint>(publishEndpoint);
+        await using var provider = services.BuildServiceProvider();
+
+        var firstEvent = new IdentityUserCreated("USER0001", "First", "User", 'U')
+        {
+            OccurredAt = DateTimeOffset.UtcNow.AddMinutes(-2)
+        };
+        var secondEvent = new IdentityUserDeleted("USER0002")
+        {
+            OccurredAt = DateTimeOffset.UtcNow.AddMinutes(-1)
+        };
+        var alreadyPublished = new IdentityUserDeleted("USER0003")
+        {
+            OccurredAt = DateTimeOffset.UtcNow.AddMinutes(-3)
+        };
+
+        using (var seedScope = provider.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<TestMessagingDbContext>();
+            db.EnqueueOutbox(secondEvent);
+            db.EnqueueOutbox(firstEvent);
+            db.EnqueueOutbox(alreadyPublished);
+            await db.SaveChangesAsync();
+
+            var publishedRow = await db.OutboxMessages.SingleAsync(m => m.Id == alreadyPublished.EventId);
+            publishedRow.PublishedAt = DateTimeOffset.UtcNow.AddMinutes(-3);
+            await db.SaveChangesAsync();
+        }
+
+        var publisher = new OutboxPublisherService<TestMessagingDbContext>(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            new OutboxPublisherOptions { BatchSize = 50 },
+            NullLogger<OutboxPublisherService<TestMessagingDbContext>>.Instance);
+
+        var count = await publisher.PublishBatchAsync(CancellationToken.None);
+
+        Assert.Equal(2, count);
+        Assert.Equal(2, publishEndpoint.Published.Count);
+        Assert.Equal(typeof(IdentityUserCreated), publishEndpoint.Published[0].MessageType);
+        Assert.Equal("USER0001", Assert.IsType<IdentityUserCreated>(publishEndpoint.Published[0].Message).UserId);
+        Assert.Equal(typeof(IdentityUserDeleted), publishEndpoint.Published[1].MessageType);
+        Assert.Equal("USER0002", Assert.IsType<IdentityUserDeleted>(publishEndpoint.Published[1].Message).UserId);
+
+        using (var verifyScope = provider.CreateScope())
+        {
+            var db = verifyScope.ServiceProvider.GetRequiredService<TestMessagingDbContext>();
+            Assert.All(await db.OutboxMessages.ToListAsync(), m => Assert.NotNull(m.PublishedAt));
+        }
+
+        var secondPass = await publisher.PublishBatchAsync(CancellationToken.None);
+        Assert.Equal(0, secondPass);
     }
 }
