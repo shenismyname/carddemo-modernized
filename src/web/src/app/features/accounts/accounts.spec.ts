@@ -71,7 +71,7 @@ describe('Accounts feature components', () => {
     fixture.detectChanges();
 
     httpMock.expectOne('/api/accounts/10000000001').flush(sampleAccount);
-    httpMock.expectOne('/api/cards?page=1&pageSize=1&acctId=10000000001').flush({
+    httpMock.expectOne('/api/cards?page=1&pageSize=10&acctId=10000000001').flush({
       items: [{ cardNum: '4000111122223333', acctId: 10000000001, embossedName: 'JANE DOE', expirationDate: '2029-12-31', activeStatus: 'Y' }],
       page: 1,
       pageSize: 1,

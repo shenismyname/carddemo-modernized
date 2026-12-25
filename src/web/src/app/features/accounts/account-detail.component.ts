@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, concatMap, first, from, of, switchMap } from 'rxjs';
 import { AccountService } from '../../core/services/account.service';
 import { CustomerService } from '../../core/services/customer.service';
 import { CardService } from '../../core/services/card.service';
@@ -166,16 +166,20 @@ export class AccountDetailComponent implements OnInit {
 
   private loadLinkedCustomer(acctId: number): void {
     this.cardService
-      .list(1, 1, { acctId })
+      .list(1, 10, { acctId })
       .pipe(
         switchMap(cards => {
-          const firstCard = cards.items[0];
-          if (!firstCard) {
+          if (cards.items.length === 0) {
             return of(null);
           }
-          return this.cardService.getXref(firstCard.cardNum).pipe(
-            switchMap(xref => this.customerService.getById(xref.custId)),
-            catchError(() => of(null))
+          return from(cards.items).pipe(
+            concatMap(card =>
+              this.cardService.getXref(card.cardNum).pipe(
+                switchMap(xref => this.customerService.getById(xref.custId)),
+                catchError(() => of(null))
+              )
+            ),
+            first(cust => cust !== null, null)
           );
         }),
         catchError(() => of(null))
