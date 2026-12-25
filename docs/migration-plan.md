@@ -27,7 +27,7 @@
 | `CardDemo.Identity.Api` | users | `CSUSR01Y.cpy`, `COSGN00C`, `COUSR00C`–`COUSR03C` |
 | `CardDemo.Account.Api` | customers, accounts | `CUSTREC.cpy`, `CVACT01Y.cpy`, `COACTVWC` / `COACTUPC`, `CBACT01C` |
 | `CardDemo.Card.Api` | cards, card_xref | `CVACT02Y.cpy`, `CVACT03Y.cpy`, `COCRDLIC` / `COCRDSLC` / `COCRDUPC` |
-| `CardDemo.Transaction.Api` | transactions, tran_cat_bal, tran_types, tran_categories | `CVTRA05Y.cpy`, `CVTRA01Y.cpy`, `COTRN00C`–`COTRN02C`, `CBTRN01C` |
+| `CardDemo.Transaction.Api` | transactions, tran_cat_bal, tran_types, tran_categories, disclosure_groups | `CVTRA05Y.cpy`, `CVTRA01Y.cpy`, `CVTRA02Y.cpy`, `COTRN00C`–`COTRN02C`, `CBTRN01C` |
 | `CardDemo.Payment.Api` | payments | `COBIL00C` |
 | `CardDemo.Reporting.Api` | denormalized read models, statements | `CORPT00C`, `CBSTM03A` / `CBSTM03B` |
 | `CardDemo.Gateway` | YARP reverse proxy (single SPA entry point) | — |
@@ -209,6 +209,14 @@ CREATE TABLE tran_categories (
     PRIMARY KEY (type_cd, cat_cd)
 );
 
+CREATE TABLE disclosure_groups (
+    acct_group_id  varchar(10),
+    type_cd        char(2),
+    cat_cd         int,
+    interest_rate  decimal(6,2),
+    PRIMARY KEY (acct_group_id, type_cd, cat_cd)
+);
+
 -- Projection fed by card.card.upserted / card.xref.upserted
 CREATE TABLE card_projection (
     card_num  varchar(16) PRIMARY KEY,
@@ -343,7 +351,7 @@ carddemo-modernized/
 │   └── docker-compose.yml        # Postgres, RabbitMQ, Redis
 ├── docs/
 └── migration/
-    └── etl/                      # CBEXPORT flat-file loaders
+    └── seed/                     # Opt-in idempotent seed-data CLI
 ```
 
 ---
@@ -353,5 +361,5 @@ carddemo-modernized/
 Execution phase tracking has moved to OpenSpec:
 
 - **Current shipped behavior (Phases 1–5)**: [`openspec/specs/`](../openspec/specs/)
-- **Remaining phases (Phases 6–12)**: [`openspec/changes/`](../openspec/changes/) (`phase6-payment`, `phase7-reporting`, `phase8-batch-workers`, `phase9-etl`, `phase10-angular-screens`, `phase11-e2e`, `phase12-angular-upgrade`)
+- **Remaining phases (Phases 6–12)**: [`openspec/changes/`](../openspec/changes/) (`phase6-payment`, `phase7-reporting`, `phase8-batch-workers`, `phase9-seed-data`, `phase10-angular-screens`, `phase11-e2e`, `phase12-angular-upgrade`)
 - **Completed / archived changes**: [`openspec/changes/archive/`](../openspec/changes/archive/)

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CardDemo.Seed</RootNamespace>
+    <AssemblyName>CardDemo.Seed</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\CardDemo.BuildingBlocks\CardDemo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Contracts\CardDemo.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Identity.Api\CardDemo.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Account.Api\CardDemo.Account.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Card.Api\CardDemo.Card.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Transaction.Api\CardDemo.Transaction.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Payment.Api\CardDemo.Payment.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\CardDemo.Reporting.Api\CardDemo.Reporting.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

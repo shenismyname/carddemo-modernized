@@ -1,0 +1,89 @@
+using CardDemo.Payment.Api.Data;
+using CardDemo.Payment.Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CardDemo.Seed.Seeders;
+
+public sealed class PaymentSeeder(PaymentDbContext db) : IServiceSeeder
+{
+    public string ServiceName => "carddemo_payment";
+
+    public async Task<ServiceSeedResult> SeedAsync(
+        SeedDataset dataset,
+        SeedDataOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        if (db.Database.IsRelational())
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+        else
+        {
+            await db.Database.EnsureCreatedAsync(cancellationToken);
+        }
+
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        foreach (var src in dataset.Payments)
+        {
+            var exists = await db.Payments.AnyAsync(
+                p => p.PaymentId == src.PaymentId || p.TranId == src.TranId,
+                cancellationToken);
+            if (!exists)
+            {
+                db.Payments.Add(new Payment.Api.Entities.Payment
+                {
+                    PaymentId = src.PaymentId,
+                    AcctId = src.AcctId,
+                    Amount = src.Amount,
+                    TranId = src.TranId,
+                    Status = src.Status,
+                    PaidTs = src.PaidTs
+                });
+            }
+        }
+
+        if (options.ProjectionMode == SeedProjectionMode.Direct)
+        {
+            foreach (var evt in dataset.ToAccountUpsertedEvents())
+            {
+                var exists = await db.AccountProjections.AnyAsync(a => a.AcctId == evt.AcctId, cancellationToken);
+                if (!exists)
+                {
+                    db.AccountProjections.Add(AccountProjection.FromEvent(evt));
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlRawAsync(SequenceSyncSql.PaymentsSequence, cancellationToken);
+        }
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        var actual = new Dictionary<string, int>
+        {
+            ["payments"] = await db.Payments.CountAsync(cancellationToken),
+            ["account_projection"] = await db.AccountProjections.CountAsync(cancellationToken)
+        };
+
+        var expected = new Dictionary<string, int>
+        {
+            ["payments"] = dataset.Payments.Count
+        };
+        if (options.ProjectionMode == SeedProjectionMode.Direct)
+        {
+            expected["account_projection"] = dataset.Accounts.Count;
+        }
+
+        return new ServiceSeedResult(ServiceName, actual, expected);
+    }
+}
