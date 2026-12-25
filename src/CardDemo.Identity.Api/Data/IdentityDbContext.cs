@@ -42,7 +42,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(128).IsRequired();
             b.Property(x => x.CreatedAt).HasColumnName("created_at");
             b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
-            b.Property(x => x.RevokedAt).HasColumnName("revoked_at");
+            b.Property(x => x.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
             b.Property(x => x.ReplacedByTokenHash).HasColumnName("replaced_by_token_hash").HasMaxLength(128);
             b.HasIndex(x => x.TokenHash).IsUnique();
             b.HasIndex(x => x.UserId);

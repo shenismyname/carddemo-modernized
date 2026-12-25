@@ -127,7 +127,14 @@ public static class AuthEndpoints
             ExpiresAt = newRefresh.ExpiresAt
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Unauthorized();
+        }
 
         return Results.Ok(new AuthResponse(
             newAccess.Token,
