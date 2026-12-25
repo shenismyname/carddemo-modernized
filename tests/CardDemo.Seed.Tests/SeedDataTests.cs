@@ -381,15 +381,20 @@ public sealed class SeedDataTests
     public async Task SeedData_SequenceSyncSql_AndSubsequentIdAllocationsDoNotCollide()
     {
         Assert.Contains("setval", SequenceSyncSql.CustomersSequence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GREATEST", SequenceSyncSql.CustomersSequence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("last_value", SequenceSyncSql.CustomersSequence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(AccountDbContext.CustomerIdSequenceName, SequenceSyncSql.CustomersSequence, StringComparison.Ordinal);
 
         Assert.Contains("setval", SequenceSyncSql.AccountsSequence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GREATEST", SequenceSyncSql.AccountsSequence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(AccountDbContext.AccountIdSequenceName, SequenceSyncSql.AccountsSequence, StringComparison.Ordinal);
 
         Assert.Contains("setval", SequenceSyncSql.TransactionsSequence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GREATEST", SequenceSyncSql.TransactionsSequence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(TransactionDbContext.TransactionIdSequenceName, SequenceSyncSql.TransactionsSequence, StringComparison.Ordinal);
 
         Assert.Contains("setval", SequenceSyncSql.PaymentsSequence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GREATEST", SequenceSyncSql.PaymentsSequence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(PaymentDbContext.PaymentTranIdSequenceName, SequenceSyncSql.PaymentsSequence, StringComparison.Ordinal);
 
         using var fixture = new SeedTestFixture();
