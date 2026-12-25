@@ -19,7 +19,7 @@ builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
     bus.AddConsumer<AccountUpsertedConsumer>();
     bus.AddConsumer<CardUpsertedCacheInvalidationConsumer>();
     bus.AddConsumer<CardXrefUpsertedCacheInvalidationConsumer>();
-});
+}, endpointPrefix: "card");
 builder.Services.AddCardDemoOutboxPublisher<CardDbContext>(builder.Configuration);
 builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
