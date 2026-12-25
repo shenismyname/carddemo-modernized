@@ -56,3 +56,6 @@ This repository uses OpenSpec (`openspec/config.yaml`, agent skills in `.agents/
   - `openspec/specs/` MUST reflect only current shipped behavior — update it exclusively by archiving completed changes (`openspec archive <name>`), never by pasting unbuilt target features.
   - `docs/migration-plan.md` is the target architecture and migration plan reference (DDL, event catalog, UI routes) that change proposals cite; it is not the source of truth for current shipped behavior.
 - **Validation**: Run `npx @fission-ai/openspec validate --all --strict --no-interactive` whenever adding or editing specs or changes.
+
+## 6. Traceability & No-Hallucination Rule
+- **Traceability required (no hallucination)**: Every entity, field, endpoint, event type, business rule, calculation, or spec item an agent adds MUST reference an existing source in the repo — e.g., a file/line in `src/`, `openspec/specs/`, `openspec/changes/`, `docs/migration-plan.md`, or a COBOL program/copybook in `shenismyname/aws-mainframe-modernization-carddemo`. If no source exists, the agent must flag it as an assumption/open question in the proposal or PR description instead of inventing behavior. Do not fabricate field names, PIC mappings, event names, or rules that cannot be traced back.
