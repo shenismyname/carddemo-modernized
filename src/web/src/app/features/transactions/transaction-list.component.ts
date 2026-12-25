@@ -96,7 +96,7 @@ export class TransactionListComponent implements OnInit {
   readonly filterForm = this.fb.nonNullable.group({
     tranId: [''],
     cardNum: [''],
-    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]]
+    acctId: ['', [Validators.pattern(/^\s*\d{1,11}\s*$/)]]
   });
 
   ngOnInit(): void {

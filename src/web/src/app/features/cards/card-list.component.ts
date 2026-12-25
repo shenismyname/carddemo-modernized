@@ -102,7 +102,7 @@ export class CardListComponent implements OnInit {
   readonly paged = signal<PagedResponse<CardDto> | null>(null);
 
   readonly filterForm = this.fb.nonNullable.group({
-    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]],
+    acctId: ['', [Validators.pattern(/^\s*\d{1,11}\s*$/)]],
     cardNum: ['', [cardNumberValidator]],
     status: ['' as '' | 'Y' | 'N']
   });

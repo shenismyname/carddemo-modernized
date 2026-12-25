@@ -169,7 +169,7 @@ export class TransactionReportComponent implements OnInit {
     from: [''],
     to: [''],
     groupBy: ['account' as ReportGroupBy, [Validators.required]],
-    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]]
+    acctId: ['', [Validators.pattern(/^\s*\d{1,11}\s*$/)]]
   });
 
   ngOnInit(): void {
