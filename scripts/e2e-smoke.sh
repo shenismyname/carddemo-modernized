@@ -47,6 +47,10 @@ trap cleanup EXIT
 
 set_bearer_token() {
   local token="$1"
+  if [[ ! "${token}" =~ ^[A-Za-z0-9._~+/-]+=*$ ]]; then
+    echo "ERROR: Received invalid characters in bearer token from gateway." >&2
+    exit 1
+  fi
   if [ -z "${CURL_AUTH_CFG}" ]; then
     CURL_AUTH_CFG="$(mktemp)"
     chmod 600 "${CURL_AUTH_CFG}"
