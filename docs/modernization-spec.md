@@ -198,9 +198,10 @@ CREATE TABLE tran_types (
 );
 
 CREATE TABLE tran_categories (
-    cat_cd       int PRIMARY KEY,
     type_cd      char(2) REFERENCES tran_types (type_cd),
-    description  varchar(50)
+    cat_cd       int,
+    description  varchar(50),
+    PRIMARY KEY (type_cd, cat_cd)
 );
 
 -- Projection fed by card.card.upserted / card.xref.upserted
@@ -265,7 +266,7 @@ Cache-aside pattern with event-driven invalidation.
 
 | Key pattern | Expiry / invalidation |
 |-------------|-----------------------|
-| `trantype:*` / `trancat:*` | Long TTL + event invalidation |
+| `trantype:{typeCd}` / `trancat:{typeCd}:{catCd}` | Long TTL + event invalidation |
 | `acct:{id}` | Invalidate on `account.account.upserted` |
 | `card:{id}` | Invalidate on `card.card.upserted` |
 | `xref:{cardNum}` | Invalidate on `card.xref.upserted` |
