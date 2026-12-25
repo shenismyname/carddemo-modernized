@@ -91,11 +91,15 @@ Column lengths not explicitly fixed by the spec follow the corresponding copyboo
 
 ```sql
 CREATE TABLE users (
-    user_id        varchar(8)   PRIMARY KEY,
-    first_name     varchar(20),
-    last_name      varchar(20),
-    password_hash  varchar(256),
-    user_type      char(1)
+    user_id                varchar(8)   PRIMARY KEY,
+    first_name             varchar(20),
+    last_name              varchar(20),
+    password_hash          varchar(256),
+    user_type              char(1),
+    failed_login_attempts  int          NOT NULL DEFAULT 0,
+    lockout_stage          int          NOT NULL DEFAULT 0,
+    lockout_until          timestamptz,
+    is_locked              boolean      NOT NULL DEFAULT false
 );
 ```
 
@@ -283,6 +287,11 @@ Cache-aside pattern with event-driven invalidation.
   - `'A'` → admin menu (`COADM01`)
   - `'U'` → user menu (`COMEN01`)
 - **Policy-based authorization** per service.
+- **Sign-in rate limiting, progressive backoff, and account lockout** (modernization addition — not present in legacy `COSGN00C`):
+  - Per-IP fixed-window rate limiting on `POST /api/auth/login` (`429 Too Many Requests`).
+  - Per-account failed sign-in tracking: after more than 3 consecutive failed attempts, progressive temporary backoff is enforced in stages (`1h` → `3h` → `6h`, returning `429 Too Many Requests` with `Retry-After`).
+  - A failed sign-in after the 6-hour backoff expires permanently locks the account (`423 Locked`) and revokes active refresh tokens until an administrator unlocks it (`POST /api/users/{userId}/unlock` or password reset).
+  - A successful sign-in resets the failed-attempt counter and backoff stage.
 
 ---
 

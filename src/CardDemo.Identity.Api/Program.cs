@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Caching;
 using CardDemo.BuildingBlocks.Messaging;
@@ -6,6 +7,7 @@ using CardDemo.Identity.Api.Endpoints;
 using CardDemo.Identity.Api.Entities;
 using CardDemo.Identity.Api.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +17,30 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
+
+var loginPermitLimit = builder.Configuration.GetValue("Identity:LoginRateLimit:PermitLimit", 30);
+var loginWindowSeconds = builder.Configuration.GetValue("Identity:LoginRateLimit:WindowSeconds", 60);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many sign-in requests. Please wait and try again." },
+            cancellationToken);
+    };
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, loginPermitLimit),
+                Window = TimeSpan.FromSeconds(Math.Max(1, loginWindowSeconds)),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -30,6 +56,8 @@ if (hasJwtSigningKey)
 }
 
 var app = builder.Build();
+
+app.UseRateLimiter();
 
 if (hasJwtSigningKey)
 {

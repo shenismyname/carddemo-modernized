@@ -15,7 +15,9 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth");
 
-        group.MapPost("/login", LoginAsync).AllowAnonymous();
+        group.MapPost("/login", LoginAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting("login");
         group.MapPost("/refresh", RefreshAsync).AllowAnonymous();
         group.MapPost("/logout", LogoutAsync).AllowAnonymous();
 
@@ -30,6 +32,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> LoginAsync(
         LoginRequest request,
+        HttpContext httpContext,
         IdentityDbContext db,
         IPasswordHasher<User> passwordHasher,
         ITokenService tokenService,
@@ -55,10 +58,42 @@ public static class AuthEndpoints
             return Results.Unauthorized();
         }
 
+        var now = timeProvider.GetUtcNow();
+
+        if (user.IsLocked)
+        {
+            return AccountLockedResult();
+        }
+
+        if (user.LockoutUntil is not null && user.LockoutUntil > now)
+        {
+            return BackoffResult(httpContext, user.LockoutUntil.Value, now);
+        }
+
         var verification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
-            return Results.Unauthorized();
+            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
+
+            if (outcome == LoginLockoutOutcome.PermanentLock)
+            {
+                var activeTokens = await db.RefreshTokens
+                    .Where(t => t.UserId == user.UserId && t.RevokedAt == null)
+                    .ToListAsync(cancellationToken);
+                foreach (var token in activeTokens)
+                {
+                    token.RevokedAt = now;
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+
+            return outcome switch
+            {
+                LoginLockoutOutcome.PermanentLock => AccountLockedResult(),
+                LoginLockoutOutcome.TemporaryBackoff => BackoffResult(httpContext, user.LockoutUntil!.Value, now),
+                _ => Results.Unauthorized()
+            };
         }
 
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
@@ -66,7 +101,8 @@ public static class AuthEndpoints
             user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
         }
 
-        var now = timeProvider.GetUtcNow();
+        LoginLockoutPolicy.Reset(user);
+
         var accessToken = tokenService.GenerateAccessToken(user, now);
         var refreshToken = tokenService.GenerateRefreshToken(now);
 
@@ -87,6 +123,24 @@ public static class AuthEndpoints
             refreshToken.PlaintextToken,
             refreshToken.ExpiresAt,
             ToProfile(user)));
+    }
+
+    private static IResult AccountLockedResult() => Results.Json(
+        new { message = "Account is locked due to repeated failed sign-in attempts. Contact an administrator to unlock." },
+        statusCode: StatusCodes.Status423Locked);
+
+    private static IResult BackoffResult(HttpContext httpContext, DateTimeOffset lockoutUntil, DateTimeOffset now)
+    {
+        var retryAfterSeconds = Math.Max(1, (int)Math.Ceiling((lockoutUntil - now).TotalSeconds));
+        httpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString();
+        return Results.Json(
+            new
+            {
+                message = $"Too many failed sign-in attempts. Try again after {lockoutUntil:u}.",
+                lockoutUntil,
+                retryAfterSeconds
+            },
+            statusCode: StatusCodes.Status429TooManyRequests);
     }
 
     private static async Task<IResult> RefreshAsync(

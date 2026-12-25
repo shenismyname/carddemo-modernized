@@ -7,4 +7,8 @@ public sealed class User
     public string LastName { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public char UserType { get; set; } = 'U';
+    public int FailedLoginAttempts { get; set; }
+    public int LockoutStage { get; set; }
+    public DateTimeOffset? LockoutUntil { get; set; }
+    public bool IsLocked { get; set; }
 }

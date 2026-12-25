@@ -5,7 +5,9 @@ public sealed record UserDto(
     string FirstName,
     string LastName,
     string UserType,
-    string Role);
+    string Role,
+    bool IsLocked = false,
+    DateTimeOffset? LockoutUntil = null);
 
 public sealed record CreateUserRequest(
     string UserId,

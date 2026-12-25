@@ -15,7 +15,9 @@ using Microsoft.Extensions.Hosting;
 
 namespace CardDemo.Identity.Api.Tests;
 
-public sealed class IdentityWebApplicationFactory(IReadOnlyDictionary<string, string?>? extraSettings = null)
+public sealed class IdentityWebApplicationFactory(
+    IReadOnlyDictionary<string, string?>? extraSettings = null,
+    TimeProvider? timeProvider = null)
     : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"identity-tests-{Guid.NewGuid():N}";
@@ -68,6 +70,12 @@ public sealed class IdentityWebApplicationFactory(IReadOnlyDictionary<string, st
             services.AddSingleton<IDistributedCache, MemoryDistributedCache>();
             services.RemoveAll<ICacheService>();
             services.AddScoped<ICacheService, RedisCacheService>();
+
+            if (timeProvider is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(timeProvider);
+            }
         });
     }
 

@@ -167,4 +167,109 @@ public sealed class AuthEndpointsTests
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
     }
+
+    [Fact]
+    public async Task Login_AfterThreeFailedAttempts_EnforcesProgressiveBackoff_ThenLocksUntilAdminUnlocks()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow.AddHours(-34).AddMinutes(-2));
+        await using var factory = new IdentityWebApplicationFactory(timeProvider: clock);
+
+        var adminPass = $"Admin-{Guid.NewGuid():N}";
+        var userPass = $"User-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("ADMIN001", "Alice", "Admin", adminPass, 'A');
+        await factory.SeedUserAsync("LOCKUSR1", "Locked", "Target", userPass, 'U');
+
+        using var client = factory.CreateClient();
+
+        // Seed an active refresh token for the user so we can verify permanent lock revokes it.
+        var initialLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", userPass));
+        Assert.Equal(HttpStatusCode.OK, initialLogin.StatusCode);
+        var initialAuth = await initialLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(initialAuth);
+
+        // Attempts 1, 2, 3 fail with 401 Unauthorized (no backoff yet).
+        for (var i = 0; i < 3; i++)
+        {
+            var resp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
+            Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        }
+
+        // Attempt 4 (> 3 times) triggers Stage 1: 1-hour backoff (429 Too Many Requests).
+        var stage1 = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, stage1.StatusCode);
+        Assert.Equal("3600", stage1.Headers.RetryAfter?.Delta?.TotalSeconds.ToString());
+
+        // Even with the right password during the 1-hour backoff window, sign-in is rejected.
+        clock.Advance(TimeSpan.FromMinutes(30));
+        var duringBackoff = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", userPass));
+        Assert.Equal(HttpStatusCode.TooManyRequests, duringBackoff.StatusCode);
+
+        // After 1-hour backoff expires, another failure triggers Stage 2: 3-hour backoff.
+        clock.Advance(TimeSpan.FromMinutes(31));
+        var stage2 = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, stage2.StatusCode);
+        Assert.Equal("10800", stage2.Headers.RetryAfter?.Delta?.TotalSeconds.ToString());
+
+        // After 3-hour backoff expires, another failure triggers Stage 3: 6-hour backoff.
+        clock.Advance(TimeSpan.FromHours(3) + TimeSpan.FromSeconds(1));
+        var stage3 = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, stage3.StatusCode);
+        Assert.Equal("21600", stage3.Headers.RetryAfter?.Delta?.TotalSeconds.ToString());
+
+        // After 6-hour backoff expires, another failure permanently locks the account (423 Locked).
+        clock.Advance(TimeSpan.FromHours(6) + TimeSpan.FromSeconds(1));
+        var locked = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", "wrong"));
+        Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);
+
+        // Active refresh tokens are revoked when permanently locked.
+        var refreshResp = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(initialAuth.RefreshToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
+
+        // Remains locked even after 24 hours with the correct password.
+        clock.Advance(TimeSpan.FromHours(24));
+        var stillLocked = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", userPass));
+        Assert.Equal(HttpStatusCode.Locked, stillLocked.StatusCode);
+
+        // Admin unlocks the account -> user can sign in again.
+        var adminLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", adminPass));
+        var adminAuth = await adminLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(adminAuth);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth.AccessToken);
+
+        var unlockResp = await client.PostAsync("/api/users/LOCKUSR1/unlock", null);
+        Assert.Equal(HttpStatusCode.NoContent, unlockResp.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        var recoveredLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("LOCKUSR1", userPass));
+        Assert.Equal(HttpStatusCode.OK, recoveredLogin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_PerIpRateLimiter_Returns429WhenPermitLimitExceeded()
+    {
+        await using var factory = new IdentityWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["Identity:LoginRateLimit:PermitLimit"] = "2",
+            ["Identity:LoginRateLimit:WindowSeconds"] = "60"
+        });
+
+        using var client = factory.CreateClient();
+
+        var first = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("NOEXIST1", "wrong"));
+        var second = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("NOEXIST2", "wrong"));
+        var third = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("NOEXIST3", "wrong"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+    }
+
+    private sealed class MutableTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = start;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
+    }
 }

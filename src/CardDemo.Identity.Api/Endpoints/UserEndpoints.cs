@@ -4,6 +4,7 @@ using CardDemo.Contracts.Events;
 using CardDemo.Identity.Api.Data;
 using CardDemo.Identity.Api.Dtos;
 using CardDemo.Identity.Api.Entities;
+using CardDemo.Identity.Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,7 @@ public static class UserEndpoints
         group.MapGet("/{userId}", GetUserByIdAsync);
         group.MapPost("/", CreateUserAsync);
         group.MapPut("/{userId}", UpdateUserAsync);
+        group.MapPost("/{userId}/unlock", UnlockUserAsync);
         group.MapDelete("/{userId}", DeleteUserAsync);
 
         return group;
@@ -59,7 +61,9 @@ public static class UserEndpoints
                 u.FirstName,
                 u.LastName,
                 u.UserType.ToString(),
-                CardDemoRoles.FromLegacyUserType(u.UserType)))
+                CardDemoRoles.FromLegacyUserType(u.UserType),
+                u.IsLocked,
+                u.LockoutUntil))
             .ToListAsync(cancellationToken);
 
         return Results.Ok(new PagedUsersResponse(
@@ -160,6 +164,7 @@ public static class UserEndpoints
         if (passwordChanged)
         {
             user.PasswordHash = passwordHasher.HashPassword(user, request.Password!);
+            LoginLockoutPolicy.Reset(user);
         }
 
         if (passwordChanged || roleChanged)
@@ -179,6 +184,24 @@ public static class UserEndpoints
         await db.SaveChangesAsync(cancellationToken);
 
         return Results.Ok(ToDto(user));
+    }
+
+    private static async Task<IResult> UnlockUserAsync(
+        string userId,
+        IdentityDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var normalized = userId.Trim().ToUpperInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.UserId == normalized, cancellationToken);
+        if (user is null)
+        {
+            return Results.NotFound(new { message = "User ID not found." });
+        }
+
+        LoginLockoutPolicy.Reset(user);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Results.NoContent();
     }
 
     private static async Task<IResult> DeleteUserAsync(
@@ -325,5 +348,7 @@ public static class UserEndpoints
         user.FirstName,
         user.LastName,
         char.ToUpperInvariant(user.UserType).ToString(),
-        CardDemoRoles.FromLegacyUserType(user.UserType));
+        CardDemoRoles.FromLegacyUserType(user.UserType),
+        user.IsLocked,
+        user.LockoutUntil);
 }
