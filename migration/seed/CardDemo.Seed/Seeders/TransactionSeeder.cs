@@ -1,5 +1,3 @@
-using CardDemo.BuildingBlocks.Outbox;
-using CardDemo.Contracts.Events;
 using CardDemo.Transaction.Api.Data;
 using CardDemo.Transaction.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -92,8 +90,6 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
             }
         }
 
-        var cardAcctMap = dataset.CardXrefs.ToDictionary(x => x.CardNum, x => x.AcctId, StringComparer.Ordinal);
-
         foreach (var src in dataset.Transactions)
         {
             var exists = await db.Transactions.AnyAsync(t => t.TranId == src.TranId, cancellationToken);
@@ -115,25 +111,6 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                     OrigTs = src.OrigTs,
                     ProcTs = src.ProcTs
                 });
-
-                if (options.ProjectionMode == SeedProjectionMode.Outbox)
-                {
-                    db.EnqueueOutbox(new TransactionPosted(
-                        src.TranId,
-                        src.TypeCd,
-                        src.CatCd,
-                        src.Amt,
-                        src.CardNum,
-                        cardAcctMap[src.CardNum],
-                        src.MerchantId,
-                        src.MerchantName,
-                        src.MerchantCity,
-                        src.MerchantZip,
-                        src.OrigTs)
-                    {
-                        OccurredAt = dataset.SeedTimestamp
-                    });
-                }
             }
         }
 

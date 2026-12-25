@@ -358,8 +358,14 @@ public sealed class SeedDataTests
         Assert.Equal(dataset.Users.Count, await fixture.IdentityDb.OutboxMessages.CountAsync());
         Assert.Equal(dataset.Customers.Count + dataset.Accounts.Count, await fixture.AccountDb.OutboxMessages.CountAsync());
         Assert.Equal(dataset.Cards.Count + dataset.CardXrefs.Count, await fixture.CardDb.OutboxMessages.CountAsync());
-        Assert.Equal(dataset.Transactions.Count, await fixture.TransactionDb.OutboxMessages.CountAsync());
-        Assert.Equal(dataset.Payments.Count, await fixture.PaymentDb.OutboxMessages.CountAsync());
+        // Historical transactions/payments must not emit balance-mutating outbox events
+        Assert.Equal(0, await fixture.TransactionDb.OutboxMessages.CountAsync());
+        Assert.Equal(0, await fixture.PaymentDb.OutboxMessages.CountAsync());
+        // Historical facts are seeded directly in Reporting with deterministic card/customer linkage
+        var facts = await fixture.ReportingDb.FactTransactions.AsNoTracking().ToListAsync();
+        Assert.Equal(dataset.Transactions.Count + dataset.Payments.Count, facts.Count);
+        Assert.All(facts, f => Assert.NotNull(f.CardNum));
+        Assert.All(facts, f => Assert.NotNull(f.CustId));
 
         // Second run must not enqueue duplicate outbox messages for already-seeded records
         var secondRun = await fixture.Orchestrator.RunAsync(options, "Development", dataset);
@@ -367,8 +373,8 @@ public sealed class SeedDataTests
         Assert.Equal(dataset.Users.Count, await fixture.IdentityDb.OutboxMessages.CountAsync());
         Assert.Equal(dataset.Customers.Count + dataset.Accounts.Count, await fixture.AccountDb.OutboxMessages.CountAsync());
         Assert.Equal(dataset.Cards.Count + dataset.CardXrefs.Count, await fixture.CardDb.OutboxMessages.CountAsync());
-        Assert.Equal(dataset.Transactions.Count, await fixture.TransactionDb.OutboxMessages.CountAsync());
-        Assert.Equal(dataset.Payments.Count, await fixture.PaymentDb.OutboxMessages.CountAsync());
+        Assert.Equal(0, await fixture.TransactionDb.OutboxMessages.CountAsync());
+        Assert.Equal(0, await fixture.PaymentDb.OutboxMessages.CountAsync());
     }
 
     [Fact]

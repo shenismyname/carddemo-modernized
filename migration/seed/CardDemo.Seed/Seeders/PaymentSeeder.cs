@@ -1,5 +1,3 @@
-using CardDemo.BuildingBlocks.Outbox;
-using CardDemo.Contracts.Events;
 using CardDemo.Payment.Api.Data;
 using CardDemo.Payment.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -44,14 +42,6 @@ public sealed class PaymentSeeder(PaymentDbContext db) : IServiceSeeder
                     Status = src.Status,
                     PaidTs = src.PaidTs
                 });
-
-                if (options.ProjectionMode == SeedProjectionMode.Outbox)
-                {
-                    db.EnqueueOutbox(new PaymentBillPaid(src.AcctId, src.Amount, src.TranId, src.PaidTs)
-                    {
-                        OccurredAt = dataset.SeedTimestamp
-                    });
-                }
             }
         }
 
