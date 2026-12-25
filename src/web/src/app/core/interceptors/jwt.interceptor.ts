@@ -26,16 +26,16 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         auth.refreshToken()
       ) {
         return auth.refresh().pipe(
+          catchError(refreshErr => {
+            auth.clearSession();
+            router.navigate(['/login']);
+            return throwError(() => refreshErr);
+          }),
           switchMap(refreshed => {
             const retried = req.clone({
               setHeaders: { Authorization: `Bearer ${refreshed.accessToken}` }
             });
             return next(retried);
-          }),
-          catchError(refreshErr => {
-            auth.clearSession();
-            router.navigate(['/login']);
-            return throwError(() => refreshErr);
           })
         );
       }

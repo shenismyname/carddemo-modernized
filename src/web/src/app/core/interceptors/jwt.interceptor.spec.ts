@@ -63,4 +63,29 @@ describe('jwtInterceptor', () => {
 
     expect(result).toEqual({ userId: 'USER0001' });
   });
+
+  it('preserves session when retried request fails after successful refresh', () => {
+    let statusCode = 0;
+    http.post('/api/users', {}).subscribe({
+      error: err => (statusCode = err.status)
+    });
+
+    const first = httpMock.expectOne('/api/users');
+    first.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    const refreshReq = httpMock.expectOne('/api/auth/refresh');
+    refreshReq.flush({
+      accessToken: 'refreshed-jwt',
+      accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString(),
+      refreshToken: 'rotated-refresh',
+      refreshTokenExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      user: { userId: 'USER0001', firstName: 'Bob', lastName: 'User', userType: 'U', role: 'User' }
+    });
+
+    const retried = httpMock.expectOne('/api/users');
+    retried.flush({ message: 'Duplicate' }, { status: 409, statusText: 'Conflict' });
+
+    expect(statusCode).toBe(409);
+    expect(sessionStorage.getItem('carddemo.session')).not.toBeNull();
+  });
 });
