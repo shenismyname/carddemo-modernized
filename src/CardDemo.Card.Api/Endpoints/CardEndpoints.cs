@@ -290,10 +290,19 @@ public static class CardEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var cardExists = await db.Cards.AnyAsync(c => c.CardNum == normalizedCardNum, ct);
-        if (!cardExists)
+        var card = await db.Cards.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CardNum == normalizedCardNum, ct);
+        if (card is null)
         {
             return Results.NotFound(new { error = $"Card {normalizedCardNum} not found." });
+        }
+
+        if (card.AcctId != request.AcctId)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["acctId"] = [$"acctId ({request.AcctId}) must match the card's account ({card.AcctId})."]
+            });
         }
 
         var xref = await db.CardXrefs.FirstOrDefaultAsync(x => x.CardNum == normalizedCardNum, ct);

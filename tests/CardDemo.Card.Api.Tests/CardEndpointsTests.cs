@@ -115,6 +115,12 @@ public sealed class CardEndpointsTests
             Assert.Equal(3, await db.OutboxMessages.CountAsync());
         }
 
+        // PUT /xref with mismatched acctId must be rejected with 400
+        var mismatchedXrefResp = await client.PutAsJsonAsync(
+            $"/api/cards/{cardNum}/xref",
+            new UpsertCardXrefRequest(CustId: 77L, AcctId: 999L));
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchedXrefResp.StatusCode);
+
         // PUT /xref updates xref, enqueues card.xref.upserted, and invalidates xref:{cardNum}
         var xrefUpdateResp = await client.PutAsJsonAsync(
             $"/api/cards/{cardNum}/xref",
