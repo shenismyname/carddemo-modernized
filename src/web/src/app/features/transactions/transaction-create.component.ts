@@ -156,10 +156,7 @@ export class TransactionCreateComponent implements OnInit {
   onTypeChange(): void {
     const type = this.form.controls.typeCd.value;
     this.selectedType.set(type);
-    const currentCat = this.form.controls.catCd.value;
-    if (currentCat !== null && !this.filteredCategories().some(c => c.catCd === currentCat)) {
-      this.form.controls.catCd.setValue(null);
-    }
+    this.form.controls.catCd.setValue(null);
   }
 
   clearForm(): void {
