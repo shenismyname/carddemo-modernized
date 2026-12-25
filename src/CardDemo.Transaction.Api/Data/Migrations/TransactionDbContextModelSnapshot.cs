@@ -96,6 +96,34 @@ namespace CardDemo.Transaction.Api.Data.Migrations
                     b.ToTable("card_projection", (string)null);
                 });
 
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.DisclosureGroup", b =>
+                {
+                    b.Property<string>("AcctGroupId")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("acct_group_id");
+
+                    b.Property<string>("TranTypeCd")
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("tran_type_cd");
+
+                    b.Property<int>("TranCatCd")
+                        .HasColumnType("integer")
+                        .HasColumnName("tran_cat_cd");
+
+                    b.Property<decimal>("InterestRate")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("interest_rate");
+
+                    b.HasKey("AcctGroupId", "TranTypeCd", "TranCatCd");
+
+                    b.HasIndex("TranTypeCd", "TranCatCd");
+
+                    b.ToTable("disclosure_groups", (string)null);
+                });
+
             modelBuilder.Entity("CardDemo.Transaction.Api.Entities.TranCatBal", b =>
                 {
                     b.Property<long>("AcctId")
@@ -235,6 +263,18 @@ namespace CardDemo.Transaction.Api.Data.Migrations
                         .HasDatabaseName("ix_transactions_orig_ts");
 
                     b.ToTable("transactions", (string)null);
+                });
+
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.DisclosureGroup", b =>
+                {
+                    b.HasOne("CardDemo.Transaction.Api.Entities.TranCategory", "TranCategory")
+                        .WithMany()
+                        .HasForeignKey("TranTypeCd", "TranCatCd")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_disclosure_groups_tran_categories");
+
+                    b.Navigation("TranCategory");
                 });
 
             modelBuilder.Entity("CardDemo.Transaction.Api.Entities.TranCategory", b =>

@@ -343,7 +343,7 @@ carddemo-modernized/
 │   └── docker-compose.yml        # Postgres, RabbitMQ, Redis
 ├── docs/
 └── migration/
-    └── etl/                      # CBEXPORT flat-file loaders
+    └── seed/                     # Opt-in idempotent seed-data CLI
 ```
 
 ---
@@ -353,5 +353,5 @@ carddemo-modernized/
 Execution phase tracking has moved to OpenSpec:
 
 - **Current shipped behavior (Phases 1–5)**: [`openspec/specs/`](../openspec/specs/)
-- **Remaining phases (Phases 6–12)**: [`openspec/changes/`](../openspec/changes/) (`phase6-payment`, `phase7-reporting`, `phase8-batch-workers`, `phase9-etl`, `phase10-angular-screens`, `phase11-e2e`, `phase12-angular-upgrade`)
+- **Remaining phases (Phases 6–12)**: [`openspec/changes/`](../openspec/changes/) (`phase6-payment`, `phase7-reporting`, `phase8-batch-workers`, `phase9-seed-data`, `phase10-angular-screens`, `phase11-e2e`, `phase12-angular-upgrade`)
 - **Completed / archived changes**: [`openspec/changes/archive/`](../openspec/changes/archive/)

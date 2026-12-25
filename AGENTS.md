@@ -19,7 +19,7 @@ Use `openspec/specs/` as the source of truth for current shipped behavior, `open
   - `src/CardDemo.BuildingBlocks/` — shared Outbox, Inbox, MassTransit/RabbitMQ, Redis cache-aside, and JWT auth plumbing
   - `src/web/` — Angular 19 SPA (standalone components, signals, reactive forms)
   - `tests/` — xUnit test projects
-  - `migration/etl/` — CBEXPORT flat-file loaders
+  - `migration/seed/` — opt-in idempotent seed-data CLI
 - **Per-service folder structure** inside each `src/CardDemo.<Service>.Api/`:
   - `Entities/` — EF Core DB entities mapped to `snake_case` tables/columns
   - `Data/` — `<Service>DbContext` (implementing `IMessagingDbContext`) and EF migrations

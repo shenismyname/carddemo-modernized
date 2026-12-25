@@ -17,6 +17,7 @@ public sealed class TransactionDbContext(DbContextOptions<TransactionDbContext> 
     public DbSet<TranCatBal> TranCatBalances => Set<TranCatBal>();
     public DbSet<TranType> TranTypes => Set<TranType>();
     public DbSet<TranCategory> TranCategories => Set<TranCategory>();
+    public DbSet<DisclosureGroup> DisclosureGroups => Set<DisclosureGroup>();
     public DbSet<CardProjection> CardProjections => Set<CardProjection>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
@@ -114,6 +115,26 @@ public sealed class TransactionDbContext(DbContextOptions<TransactionDbContext> 
                 .WithMany()
                 .HasForeignKey(x => x.TypeCd)
                 .HasConstraintName("fk_tran_categories_tran_types_type_cd")
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DisclosureGroup>(b =>
+        {
+            b.ToTable("disclosure_groups");
+            b.HasKey(x => new { x.AcctGroupId, x.TranTypeCd, x.TranCatCd });
+            b.Property(x => x.AcctGroupId).HasColumnName("acct_group_id").HasMaxLength(10).ValueGeneratedNever().IsRequired();
+            var tranTypeCd = b.Property(x => x.TranTypeCd).HasColumnName("tran_type_cd").HasMaxLength(2).ValueGeneratedNever().IsRequired();
+            if (isNpgsql)
+            {
+                tranTypeCd.HasColumnType("char(2)");
+            }
+            b.Property(x => x.TranCatCd).HasColumnName("tran_cat_cd").ValueGeneratedNever();
+            b.Property(x => x.InterestRate).HasColumnName("interest_rate").HasPrecision(6, 2);
+
+            b.HasOne(x => x.TranCategory)
+                .WithMany()
+                .HasForeignKey(x => new { x.TranTypeCd, x.TranCatCd })
+                .HasConstraintName("fk_disclosure_groups_tran_categories")
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
