@@ -58,11 +58,17 @@ http_request() {
   local method="$1"
   local url="$2"
   local body="${3:-}"
+  local max_time="${4:-15}"
   local tmp
   tmp="$(mktemp)"
   chmod 600 "${tmp}"
 
-  local args=(-sS -o "${tmp}" -w "%{http_code}" -X "${method}" "${url}")
+  local connect_timeout=5
+  if [ "${max_time}" -lt "${connect_timeout}" ]; then
+    connect_timeout="${max_time}"
+  fi
+
+  local args=(-sS --connect-timeout "${connect_timeout}" --max-time "${max_time}" -o "${tmp}" -w "%{http_code}" -X "${method}" "${url}")
   if [ -n "${CURL_AUTH_CFG}" ] && [ -s "${CURL_AUTH_CFG}" ]; then
     args+=(-K "${CURL_AUTH_CFG}")
   fi
@@ -75,6 +81,18 @@ http_request() {
   fi
   RESP_BODY="$(cat "${tmp}")"
   rm -f "${tmp}"
+}
+
+remaining_seconds() {
+  local deadline="$1"
+  local rem=$((deadline - SECONDS))
+  if [ "${rem}" -lt 1 ]; then
+    echo 1
+  elif [ "${rem}" -gt 10 ]; then
+    echo 10
+  else
+    echo "${rem}"
+  fi
 }
 
 assert_status() {
@@ -136,7 +154,7 @@ echo "    Created card + xref: ${CARD_NUM}"
 echo "==> 6. Polling Card API account_projection for account ${ACCT_ID}"
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while true; do
-  http_request GET "${GATEWAY_URL}/api/cards/accounts/${ACCT_ID}/projection"
+  http_request GET "${GATEWAY_URL}/api/cards/accounts/${ACCT_ID}/projection" "" "$(remaining_seconds "${deadline}")"
   if [ "${RESP_CODE}" = "200" ]; then
     proj_status="$(printf '%s' "${RESP_BODY}" | jq -r '.status // empty')"
     proj_group="$(printf '%s' "${RESP_BODY}" | jq -r '.groupId // empty')"
@@ -158,7 +176,7 @@ TRAN_PAYLOAD="$(jq -nc --arg c "${CARD_NUM}" --argjson a "${ACCT_ID}" \
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 TRAN_ID=""
 while true; do
-  http_request POST "${GATEWAY_URL}/api/transactions" "${TRAN_PAYLOAD}"
+  http_request POST "${GATEWAY_URL}/api/transactions" "${TRAN_PAYLOAD}" "$(remaining_seconds "${deadline}")"
   if [ "${RESP_CODE}" = "201" ]; then
     TRAN_ID="$(printf '%s' "${RESP_BODY}" | jq -er '.tranId')"
     echo "    Posted transaction: ${TRAN_ID}"
@@ -178,7 +196,7 @@ done
 echo "==> 8. Polling Account API until currBal=125.50 and currCycCredit=125.50"
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while true; do
-  http_request GET "${GATEWAY_URL}/api/accounts/${ACCT_ID}"
+  http_request GET "${GATEWAY_URL}/api/accounts/${ACCT_ID}" "" "$(remaining_seconds "${deadline}")"
   assert_status 200 "GET /api/accounts/${ACCT_ID}"
   if printf '%s' "${RESP_BODY}" | jq -e '.currBal == 125.5 and .currCycCredit == 125.5' >/dev/null; then
     echo "    Account balance updated to 125.50 (currCycCredit=125.50)."
@@ -197,7 +215,7 @@ deadline=$((SECONDS + TIMEOUT_SECONDS))
 PAYMENT_ID=""
 PAYMENT_TRAN_ID=""
 while true; do
-  http_request POST "${GATEWAY_URL}/api/payments" "${PAYMENT_PAYLOAD}"
+  http_request POST "${GATEWAY_URL}/api/payments" "${PAYMENT_PAYLOAD}" "$(remaining_seconds "${deadline}")"
   if [ "${RESP_CODE}" = "201" ]; then
     PAYMENT_ID="$(printf '%s' "${RESP_BODY}" | jq -er '.paymentId')"
     PAYMENT_TRAN_ID="$(printf '%s' "${RESP_BODY}" | jq -er '.tranId')"
@@ -218,7 +236,7 @@ done
 echo "==> 10. Polling Account API for currBal=0 and Payment API for status=CONFIRMED"
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while true; do
-  http_request GET "${GATEWAY_URL}/api/accounts/${ACCT_ID}"
+  http_request GET "${GATEWAY_URL}/api/accounts/${ACCT_ID}" "" "$(remaining_seconds "${deadline}")"
   assert_status 200 "GET /api/accounts/${ACCT_ID}"
   if printf '%s' "${RESP_BODY}" | jq -e '.currBal == 0' >/dev/null; then
     echo "    Account balance reduced to 0.00."
@@ -233,7 +251,7 @@ done
 
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while true; do
-  http_request GET "${GATEWAY_URL}/api/payments/${PAYMENT_ID}"
+  http_request GET "${GATEWAY_URL}/api/payments/${PAYMENT_ID}" "" "$(remaining_seconds "${deadline}")"
   assert_status 200 "GET /api/payments/${PAYMENT_ID}"
   if printf '%s' "${RESP_BODY}" | jq -e '.status == "CONFIRMED"' >/dev/null; then
     echo "    Payment ${PAYMENT_ID} confirmed."
@@ -249,7 +267,7 @@ done
 echo "==> 11. Polling Reporting API GET /api/reports/transactions?acctId=${ACCT_ID}&preset=monthly"
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while true; do
-  http_request GET "${GATEWAY_URL}/api/reports/transactions?acctId=${ACCT_ID}&preset=monthly"
+  http_request GET "${GATEWAY_URL}/api/reports/transactions?acctId=${ACCT_ID}&preset=monthly" "" "$(remaining_seconds "${deadline}")"
   assert_status 200 "GET /api/reports/transactions"
   if printf '%s' "${RESP_BODY}" | jq -e \
     --arg t "${TRAN_ID}" \
