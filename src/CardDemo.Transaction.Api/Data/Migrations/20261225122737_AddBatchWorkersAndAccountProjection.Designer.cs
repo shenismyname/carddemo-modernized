@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CardDemo.Transaction.Api.Data.Migrations
 {
     [DbContext(typeof(TransactionDbContext))]
-    [Migration("20261225122944_AddDisclosureGroups")]
-    partial class AddDisclosureGroups
+    [Migration("20261225122737_AddBatchWorkersAndAccountProjection")]
+    partial class AddBatchWorkersAndAccountProjection
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -76,6 +76,94 @@ namespace CardDemo.Transaction.Api.Data.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.AccountProjection", b =>
+                {
+                    b.Property<long>("AcctId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("acct_id");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("credit_limit");
+
+                    b.Property<decimal>("CurrBal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("curr_bal");
+
+                    b.Property<string>("GroupId")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("group_id");
+
+                    b.Property<DateTimeOffset?>("LastEventOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_occurred_at");
+
+                    b.Property<char>("Status")
+                        .HasColumnType("char(1)")
+                        .HasColumnName("status");
+
+                    b.HasKey("AcctId");
+
+                    b.ToTable("account_projection", (string)null);
+                });
+
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.BatchJobRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("JobName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("job_name");
+
+                    b.Property<int>("ProcessedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_count");
+
+                    b.Property<int>("RejectedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("rejected_count");
+
+                    b.Property<string>("RunKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("run_key");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobName", "RunKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_batch_job_runs_job_name_run_key");
+
+                    b.ToTable("batch_job_runs", (string)null);
+                });
+
             modelBuilder.Entity("CardDemo.Transaction.Api.Entities.CardProjection", b =>
                 {
                     b.Property<string>("CardNum")
@@ -106,25 +194,179 @@ namespace CardDemo.Transaction.Api.Data.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("acct_group_id");
 
-                    b.Property<string>("TranTypeCd")
+                    b.Property<string>("TypeCd")
                         .HasMaxLength(2)
                         .HasColumnType("char(2)")
-                        .HasColumnName("tran_type_cd");
+                        .HasColumnName("type_cd");
 
-                    b.Property<int>("TranCatCd")
+                    b.Property<int>("CatCd")
                         .HasColumnType("integer")
-                        .HasColumnName("tran_cat_cd");
+                        .HasColumnName("cat_cd");
 
                     b.Property<decimal>("InterestRate")
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)")
                         .HasColumnName("interest_rate");
 
-                    b.HasKey("AcctGroupId", "TranTypeCd", "TranCatCd");
-
-                    b.HasIndex("TranTypeCd", "TranCatCd");
+                    b.HasKey("AcctGroupId", "TypeCd", "CatCd");
 
                     b.ToTable("disclosure_groups", (string)null);
+                });
+
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.PendingBatchTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amt")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)")
+                        .HasColumnName("amt");
+
+                    b.Property<string>("CardNum")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("card_num");
+
+                    b.Property<int>("CatCd")
+                        .HasColumnType("integer")
+                        .HasColumnName("cat_cd");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("MerchantCity")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("merchant_city");
+
+                    b.Property<long?>("MerchantId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("merchant_id");
+
+                    b.Property<string>("MerchantName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("merchant_name");
+
+                    b.Property<string>("MerchantZip")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("merchant_zip");
+
+                    b.Property<DateTimeOffset>("OrigTs")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("orig_ts");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<DateOnly>("RunDate")
+                        .HasColumnType("date")
+                        .HasColumnName("run_date");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TranId")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tran_id");
+
+                    b.Property<string>("TypeCd")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("type_cd");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RunDate", "Status")
+                        .HasDatabaseName("ix_pending_batch_transactions_run_date_status");
+
+                    b.ToTable("pending_batch_transactions", (string)null);
+                });
+
+            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.RejectedTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amt")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)")
+                        .HasColumnName("amt");
+
+                    b.Property<Guid>("BatchRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_run_id");
+
+                    b.Property<string>("CardNum")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("card_num");
+
+                    b.Property<int>("CatCd")
+                        .HasColumnType("integer")
+                        .HasColumnName("cat_cd");
+
+                    b.Property<DateTimeOffset>("OrigTs")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("orig_ts");
+
+                    b.Property<int>("ReasonCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ReasonDescription")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason_description");
+
+                    b.Property<DateTimeOffset>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<DateOnly>("RunDate")
+                        .HasColumnType("date")
+                        .HasColumnName("run_date");
+
+                    b.Property<string>("TranId")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tran_id");
+
+                    b.Property<string>("TypeCd")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("char(2)")
+                        .HasColumnName("type_cd");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchRunId")
+                        .HasDatabaseName("ix_rejected_transactions_batch_run_id");
+
+                    b.HasIndex("RunDate")
+                        .HasDatabaseName("ix_rejected_transactions_run_date");
+
+                    b.ToTable("rejected_transactions", (string)null);
                 });
 
             modelBuilder.Entity("CardDemo.Transaction.Api.Entities.TranCatBal", b =>
@@ -266,18 +508,6 @@ namespace CardDemo.Transaction.Api.Data.Migrations
                         .HasDatabaseName("ix_transactions_orig_ts");
 
                     b.ToTable("transactions", (string)null);
-                });
-
-            modelBuilder.Entity("CardDemo.Transaction.Api.Entities.DisclosureGroup", b =>
-                {
-                    b.HasOne("CardDemo.Transaction.Api.Entities.TranCategory", "TranCategory")
-                        .WithMany()
-                        .HasForeignKey("TranTypeCd", "TranCatCd")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_disclosure_groups_tran_categories");
-
-                    b.Navigation("TranCategory");
                 });
 
             modelBuilder.Entity("CardDemo.Transaction.Api.Entities.TranCategory", b =>

@@ -284,18 +284,18 @@ public sealed record SeedDataset(
 
         var disclosureGroups = new DisclosureGroup[]
         {
-            new() { AcctGroupId = "A000000001", TranTypeCd = "01", TranCatCd = 1, InterestRate = 14.99m },
-            new() { AcctGroupId = "A000000001", TranTypeCd = "01", TranCatCd = 2, InterestRate = 22.99m },
-            new() { AcctGroupId = "A000000001", TranTypeCd = "01", TranCatCd = 4, InterestRate = 24.99m },
-            new() { AcctGroupId = "A000000001", TranTypeCd = "02", TranCatCd = 2, InterestRate = 0.00m },
-            new() { AcctGroupId = "A000000002", TranTypeCd = "01", TranCatCd = 1, InterestRate = 18.99m },
-            new() { AcctGroupId = "A000000002", TranTypeCd = "01", TranCatCd = 2, InterestRate = 24.99m },
-            new() { AcctGroupId = "A000000002", TranTypeCd = "01", TranCatCd = 4, InterestRate = 26.99m },
-            new() { AcctGroupId = "A000000002", TranTypeCd = "02", TranCatCd = 2, InterestRate = 0.00m },
-            new() { AcctGroupId = "DEFAULT", TranTypeCd = "01", TranCatCd = 1, InterestRate = 19.99m },
-            new() { AcctGroupId = "DEFAULT", TranTypeCd = "01", TranCatCd = 2, InterestRate = 26.99m },
-            new() { AcctGroupId = "DEFAULT", TranTypeCd = "01", TranCatCd = 4, InterestRate = 28.99m },
-            new() { AcctGroupId = "DEFAULT", TranTypeCd = "02", TranCatCd = 2, InterestRate = 0.00m }
+            new() { AcctGroupId = "A000000001", TypeCd = "01", CatCd = 1, InterestRate = 14.99m },
+            new() { AcctGroupId = "A000000001", TypeCd = "01", CatCd = 2, InterestRate = 22.99m },
+            new() { AcctGroupId = "A000000001", TypeCd = "01", CatCd = 4, InterestRate = 24.99m },
+            new() { AcctGroupId = "A000000001", TypeCd = "02", CatCd = 2, InterestRate = 0.00m },
+            new() { AcctGroupId = "A000000002", TypeCd = "01", CatCd = 1, InterestRate = 18.99m },
+            new() { AcctGroupId = "A000000002", TypeCd = "01", CatCd = 2, InterestRate = 24.99m },
+            new() { AcctGroupId = "A000000002", TypeCd = "01", CatCd = 4, InterestRate = 26.99m },
+            new() { AcctGroupId = "A000000002", TypeCd = "02", CatCd = 2, InterestRate = 0.00m },
+            new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 1, InterestRate = 19.99m },
+            new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 2, InterestRate = 26.99m },
+            new() { AcctGroupId = "DEFAULT", TypeCd = "01", CatCd = 4, InterestRate = 28.99m },
+            new() { AcctGroupId = "DEFAULT", TypeCd = "02", CatCd = 2, InterestRate = 0.00m }
         };
 
         var transactions = new Transaction.Api.Entities.Transaction[]

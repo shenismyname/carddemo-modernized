@@ -19,6 +19,10 @@ public sealed class TransactionDbContext(DbContextOptions<TransactionDbContext> 
     public DbSet<TranCategory> TranCategories => Set<TranCategory>();
     public DbSet<DisclosureGroup> DisclosureGroups => Set<DisclosureGroup>();
     public DbSet<CardProjection> CardProjections => Set<CardProjection>();
+    public DbSet<AccountProjection> AccountProjections => Set<AccountProjection>();
+    public DbSet<PendingBatchTransaction> PendingBatchTransactions => Set<PendingBatchTransaction>();
+    public DbSet<RejectedTransaction> RejectedTransactions => Set<RejectedTransaction>();
+    public DbSet<BatchJobRun> BatchJobRuns => Set<BatchJobRun>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
@@ -118,26 +122,6 @@ public sealed class TransactionDbContext(DbContextOptions<TransactionDbContext> 
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<DisclosureGroup>(b =>
-        {
-            b.ToTable("disclosure_groups");
-            b.HasKey(x => new { x.AcctGroupId, x.TranTypeCd, x.TranCatCd });
-            b.Property(x => x.AcctGroupId).HasColumnName("acct_group_id").HasMaxLength(10).ValueGeneratedNever().IsRequired();
-            var tranTypeCd = b.Property(x => x.TranTypeCd).HasColumnName("tran_type_cd").HasMaxLength(2).ValueGeneratedNever().IsRequired();
-            if (isNpgsql)
-            {
-                tranTypeCd.HasColumnType("char(2)");
-            }
-            b.Property(x => x.TranCatCd).HasColumnName("tran_cat_cd").ValueGeneratedNever();
-            b.Property(x => x.InterestRate).HasColumnName("interest_rate").HasPrecision(6, 2);
-
-            b.HasOne(x => x.TranCategory)
-                .WithMany()
-                .HasForeignKey(x => new { x.TranTypeCd, x.TranCatCd })
-                .HasConstraintName("fk_disclosure_groups_tran_categories")
-                .OnDelete(DeleteBehavior.Restrict);
-        });
-
         modelBuilder.Entity<CardProjection>(b =>
         {
             b.ToTable("card_projection");
@@ -147,6 +131,108 @@ public sealed class TransactionDbContext(DbContextOptions<TransactionDbContext> 
             b.Property(x => x.CustId).HasColumnName("cust_id");
 
             b.HasIndex(x => x.AcctId).HasDatabaseName("ix_card_projection_acct_id");
+        });
+
+        modelBuilder.Entity<AccountProjection>(b =>
+        {
+            b.ToTable("account_projection");
+            b.HasKey(x => x.AcctId);
+            b.Property(x => x.AcctId).HasColumnName("acct_id").ValueGeneratedNever();
+            var status = b.Property(x => x.Status).HasColumnName("status").IsRequired();
+            if (isNpgsql)
+            {
+                status.HasColumnType("char(1)");
+            }
+            b.Property(x => x.CurrBal).HasColumnName("curr_bal").HasPrecision(12, 2);
+            b.Property(x => x.CreditLimit).HasColumnName("credit_limit").HasPrecision(12, 2);
+            b.Property(x => x.GroupId).HasColumnName("group_id").HasMaxLength(10);
+            b.Property(x => x.LastEventOccurredAt).HasColumnName("last_event_occurred_at");
+        });
+
+        modelBuilder.Entity<DisclosureGroup>(b =>
+        {
+            b.ToTable("disclosure_groups");
+            b.HasKey(x => new { x.AcctGroupId, x.TypeCd, x.CatCd });
+            b.Property(x => x.AcctGroupId).HasColumnName("acct_group_id").HasMaxLength(10).ValueGeneratedNever();
+            var typeCd = b.Property(x => x.TypeCd).HasColumnName("type_cd").HasMaxLength(2).IsRequired();
+            if (isNpgsql)
+            {
+                typeCd.HasColumnType("char(2)");
+            }
+            b.Property(x => x.CatCd).HasColumnName("cat_cd").ValueGeneratedNever();
+            b.Property(x => x.InterestRate).HasColumnName("interest_rate").HasPrecision(6, 2);
+        });
+
+        modelBuilder.Entity<PendingBatchTransaction>(b =>
+        {
+            b.ToTable("pending_batch_transactions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(x => x.RunDate).HasColumnName("run_date");
+            b.Property(x => x.TranId).HasColumnName("tran_id").HasMaxLength(16);
+            var typeCd = b.Property(x => x.TypeCd).HasColumnName("type_cd").HasMaxLength(2).IsRequired();
+            if (isNpgsql)
+            {
+                typeCd.HasColumnType("char(2)");
+            }
+            b.Property(x => x.CatCd).HasColumnName("cat_cd");
+            b.Property(x => x.Source).HasColumnName("source").HasMaxLength(10);
+            b.Property(x => x.Description).HasColumnName("description").HasMaxLength(100);
+            b.Property(x => x.Amt).HasColumnName("amt").HasPrecision(11, 2);
+            b.Property(x => x.MerchantId).HasColumnName("merchant_id");
+            b.Property(x => x.MerchantName).HasColumnName("merchant_name").HasMaxLength(50);
+            b.Property(x => x.MerchantCity).HasColumnName("merchant_city").HasMaxLength(50);
+            b.Property(x => x.MerchantZip).HasColumnName("merchant_zip").HasMaxLength(10);
+            b.Property(x => x.CardNum).HasColumnName("card_num").HasMaxLength(16).IsRequired();
+            b.Property(x => x.OrigTs).HasColumnName("orig_ts");
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(16).IsRequired();
+            b.Property(x => x.ProcessedAt).HasColumnName("processed_at");
+
+            b.HasIndex(x => new { x.RunDate, x.Status }).HasDatabaseName("ix_pending_batch_transactions_run_date_status");
+        });
+
+        modelBuilder.Entity<RejectedTransaction>(b =>
+        {
+            b.ToTable("rejected_transactions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(x => x.BatchRunId).HasColumnName("batch_run_id");
+            b.Property(x => x.RunDate).HasColumnName("run_date");
+            b.Property(x => x.TranId).HasColumnName("tran_id").HasMaxLength(16);
+            b.Property(x => x.CardNum).HasColumnName("card_num").HasMaxLength(16).IsRequired();
+            var typeCd = b.Property(x => x.TypeCd).HasColumnName("type_cd").HasMaxLength(2).IsRequired();
+            if (isNpgsql)
+            {
+                typeCd.HasColumnType("char(2)");
+            }
+            b.Property(x => x.CatCd).HasColumnName("cat_cd");
+            b.Property(x => x.Amt).HasColumnName("amt").HasPrecision(11, 2);
+            b.Property(x => x.OrigTs).HasColumnName("orig_ts");
+            b.Property(x => x.ReasonCode).HasColumnName("reason_code");
+            b.Property(x => x.ReasonDescription).HasColumnName("reason_description").HasMaxLength(200).IsRequired();
+            b.Property(x => x.RejectedAt).HasColumnName("rejected_at");
+
+            b.HasIndex(x => x.RunDate).HasDatabaseName("ix_rejected_transactions_run_date");
+            b.HasIndex(x => x.BatchRunId).HasDatabaseName("ix_rejected_transactions_batch_run_id");
+        });
+
+        modelBuilder.Entity<BatchJobRun>(b =>
+        {
+            b.ToTable("batch_job_runs");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(x => x.JobName).HasColumnName("job_name").HasMaxLength(50).IsRequired();
+            b.Property(x => x.RunKey).HasColumnName("run_key").HasMaxLength(32).IsRequired();
+            b.Property(x => x.Status).HasColumnName("status").HasMaxLength(24).IsRequired();
+            b.Property(x => x.ProcessedCount).HasColumnName("processed_count");
+            b.Property(x => x.RejectedCount).HasColumnName("rejected_count");
+            b.Property(x => x.StartedAt).HasColumnName("started_at");
+            b.Property(x => x.CompletedAt).HasColumnName("completed_at");
+            b.Property(x => x.ErrorMessage).HasColumnName("error_message").HasMaxLength(500);
+
+            b.HasIndex(x => new { x.JobName, x.RunKey })
+                .IsUnique()
+                .HasDatabaseName("ux_batch_job_runs_job_name_run_key");
         });
 
         modelBuilder.ConfigureOutboxAndInbox(usePostgresJsonb: isNpgsql);

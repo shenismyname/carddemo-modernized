@@ -11,7 +11,7 @@ Each seeder under `CardDemo.Seed/Seeders/` connects exclusively to its own servi
 | `IdentitySeeder` | `carddemo_identity` | `users` | — |
 | `AccountSeeder` | `carddemo_account` | `customers`, `accounts` | — |
 | `CardSeeder` | `carddemo_card` | `cards`, `card_xref` | `account_projection` |
-| `TransactionSeeder` | `carddemo_transaction` | `tran_types`, `tran_categories`, `disclosure_groups`, `transactions`, `tran_cat_bal` | `card_projection` |
+| `TransactionSeeder` | `carddemo_transaction` | `tran_types`, `tran_categories`, `disclosure_groups`, `transactions`, `tran_cat_bal` | `card_projection`, `account_projection` |
 | `PaymentSeeder` | `carddemo_payment` | `payments` | `account_projection` |
 | `ReportingSeeder` | `carddemo_reporting` | — | `dim_user`, `dim_customer`, `dim_account`, `dim_card`, `fact_transactions` |
 

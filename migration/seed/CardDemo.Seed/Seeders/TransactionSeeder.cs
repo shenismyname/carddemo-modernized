@@ -71,16 +71,16 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
         {
             var existing = await db.DisclosureGroups.FirstOrDefaultAsync(
                 d => d.AcctGroupId == src.AcctGroupId &&
-                     d.TranTypeCd == src.TranTypeCd &&
-                     d.TranCatCd == src.TranCatCd,
+                     d.TypeCd == src.TypeCd &&
+                     d.CatCd == src.CatCd,
                 cancellationToken);
             if (existing is null)
             {
                 db.DisclosureGroups.Add(new DisclosureGroup
                 {
                     AcctGroupId = src.AcctGroupId,
-                    TranTypeCd = src.TranTypeCd,
-                    TranCatCd = src.TranCatCd,
+                    TypeCd = src.TypeCd,
+                    CatCd = src.CatCd,
                     InterestRate = src.InterestRate
                 });
             }
@@ -160,6 +160,15 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                     existing.Apply(evt);
                 }
             }
+
+            foreach (var evt in dataset.ToAccountUpsertedEvents())
+            {
+                var exists = await db.AccountProjections.AnyAsync(a => a.AcctId == evt.AcctId, cancellationToken);
+                if (!exists)
+                {
+                    db.AccountProjections.Add(AccountProjection.FromEvent(evt));
+                }
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -181,7 +190,8 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
             ["disclosure_groups"] = await db.DisclosureGroups.CountAsync(cancellationToken),
             ["transactions"] = await db.Transactions.CountAsync(cancellationToken),
             ["tran_cat_bal"] = await db.TranCatBalances.CountAsync(cancellationToken),
-            ["card_projection"] = await db.CardProjections.CountAsync(cancellationToken)
+            ["card_projection"] = await db.CardProjections.CountAsync(cancellationToken),
+            ["account_projection"] = await db.AccountProjections.CountAsync(cancellationToken)
         };
 
         var expected = new Dictionary<string, int>
@@ -195,6 +205,7 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
         if (options.ProjectionMode == SeedProjectionMode.Direct)
         {
             expected["card_projection"] = dataset.CardXrefs.Count;
+            expected["account_projection"] = dataset.Accounts.Count;
         }
 
         return new ServiceSeedResult(ServiceName, actual, expected);

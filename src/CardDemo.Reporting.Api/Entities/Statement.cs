@@ -13,5 +13,7 @@ public sealed class Statement
     public decimal TotalCredits { get; set; }
     public int TranCount { get; set; }
     public string? StatementUrl { get; set; }
+    public string? PlainTextContent { get; set; }
+    public string? HtmlContent { get; set; }
     public DateTimeOffset GeneratedAt { get; set; }
 }

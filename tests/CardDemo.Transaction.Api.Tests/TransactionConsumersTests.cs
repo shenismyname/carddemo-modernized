@@ -98,6 +98,58 @@ public sealed class TransactionConsumersTests
         Assert.Equal(20000000002L, proj.AcctId);
     }
 
+    [Fact]
+    public async Task AccountUpsertedConsumer_InsertsUpdatesIgnoresOutOfOrderAndDeduplicates()
+    {
+        var (db, inbox) = CreateDeps();
+        await using var _ = db;
+
+        var consumer = new AccountUpsertedConsumer(db, inbox, NullLogger<AccountUpsertedConsumer>.Instance);
+
+        var t1 = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var t2 = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var evt1 = new AccountUpserted(10000000001L, 'Y', 250.00m, 5000.00m, "A000000000")
+        {
+            OccurredAt = t2
+        };
+
+        await consumer.Consume(CreateConsumeContext(evt1));
+        // Duplicate EventId -> skipped by Inbox
+        await consumer.Consume(CreateConsumeContext(evt1));
+
+        var proj = await db.AccountProjections.SingleAsync();
+        Assert.Equal(10000000001L, proj.AcctId);
+        Assert.Equal('Y', proj.Status);
+        Assert.Equal(250.00m, proj.CurrBal);
+        Assert.Equal(5000.00m, proj.CreditLimit);
+        Assert.Equal("A000000000", proj.GroupId);
+
+        // Older event with new EventId -> ignored due to out-of-order timestamp
+        var olderEvt = new AccountUpserted(10000000001L, 'N', 100.00m, 1000.00m, "ZEROAPR")
+        {
+            OccurredAt = t1
+        };
+        await consumer.Consume(CreateConsumeContext(olderEvt));
+
+        proj = await db.AccountProjections.SingleAsync();
+        Assert.Equal('Y', proj.Status);
+        Assert.Equal(250.00m, proj.CurrBal);
+        Assert.Equal("A000000000", proj.GroupId);
+
+        // Newer event -> applied
+        var newerEvt = new AccountUpserted(10000000001L, 'Y', 400.00m, 6000.00m, "DEFAULT")
+        {
+            OccurredAt = t2.AddHours(1)
+        };
+        await consumer.Consume(CreateConsumeContext(newerEvt));
+
+        proj = await db.AccountProjections.SingleAsync();
+        Assert.Equal(400.00m, proj.CurrBal);
+        Assert.Equal(6000.00m, proj.CreditLimit);
+        Assert.Equal("DEFAULT", proj.GroupId);
+    }
+
     private static ConsumeContext<T> CreateConsumeContext<T>(T message) where T : class =>
         new TestConsumeContext<T>(message);
 

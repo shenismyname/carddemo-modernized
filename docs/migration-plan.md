@@ -211,11 +211,10 @@ CREATE TABLE tran_categories (
 
 CREATE TABLE disclosure_groups (
     acct_group_id  varchar(10),
-    tran_type_cd   char(2),
-    tran_cat_cd    int,
+    type_cd        char(2),
+    cat_cd         int,
     interest_rate  decimal(6,2),
-    PRIMARY KEY (acct_group_id, tran_type_cd, tran_cat_cd),
-    FOREIGN KEY (tran_type_cd, tran_cat_cd) REFERENCES tran_categories (type_cd, cat_cd)
+    PRIMARY KEY (acct_group_id, type_cd, cat_cd)
 );
 
 -- Projection fed by card.card.upserted / card.xref.upserted
