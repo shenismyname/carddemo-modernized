@@ -252,6 +252,13 @@ public sealed class TransactionEndpointsTests
         });
         Assert.Equal(HttpStatusCode.BadRequest, missingAmt.StatusCode);
 
+        // Reserved route segments or URL-unsafe tranId -> 400
+        var reservedId = await client.PostAsJsonAsync("/api/transactions", validBase with { TranId = "types" });
+        Assert.Equal(HttpStatusCode.BadRequest, reservedId.StatusCode);
+
+        var slashId = await client.PostAsJsonAsync("/api/transactions", validBase with { TranId = "TXN/123" });
+        Assert.Equal(HttpStatusCode.BadRequest, slashId.StatusCode);
+
         // Valid creation succeeds -> 201, duplicate tranId -> 409
         var okResp = await client.PostAsJsonAsync("/api/transactions", validBase);
         Assert.Equal(HttpStatusCode.Created, okResp.StatusCode);

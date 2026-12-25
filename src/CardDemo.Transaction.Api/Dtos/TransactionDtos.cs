@@ -111,6 +111,13 @@ public static class TransactionValidator
     public const decimal MaxAmount = 999_999_999.99m;
     public const decimal MinAmount = -999_999_999.99m;
 
+    private static readonly HashSet<string> ReservedTranIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "types",
+        "categories",
+        "category-balances"
+    };
+
     public static decimal RoundMoney(decimal value) =>
         Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
@@ -121,9 +128,17 @@ public static class TransactionValidator
     {
         var errors = new Dictionary<string, string[]>();
 
-        if (!string.IsNullOrWhiteSpace(request.TranId) && request.TranId.Trim().Length > 16)
+        if (!string.IsNullOrWhiteSpace(request.TranId))
         {
-            errors["tranId"] = ["Transaction ID must be at most 16 characters."];
+            var trimmedTranId = request.TranId.Trim();
+            if (trimmedTranId.Length > 16 || !trimmedTranId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            {
+                errors["tranId"] = ["Transaction ID must be at most 16 characters and contain only ASCII letters, digits, hyphens, or underscores."];
+            }
+            else if (ReservedTranIds.Contains(trimmedTranId))
+            {
+                errors["tranId"] = [$"Transaction ID '{trimmedTranId}' is reserved."];
+            }
         }
 
         var hasCard = !string.IsNullOrWhiteSpace(request.CardNum);
