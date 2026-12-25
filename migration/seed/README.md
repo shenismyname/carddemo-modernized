@@ -26,7 +26,7 @@ All cross-service projections and Reporting read models are derived from canonic
 
 - `SeedData:Enabled` defaults to `false` in `appsettings.json`. Running the CLI without enabling it exits cleanly with zero database writes.
 - Seeding is **unconditionally disabled** when `DOTNET_ENVIRONMENT=Production` or `ASPNETCORE_ENVIRONMENT=Production`, even if `SeedData:Enabled=true` is set.
-- `SeedData:DefaultUserPassword` sets the password hashed via ASP.NET Core Identity's `PasswordHasher<User>` for newly seeded users (defaults to a non-production dev placeholder).
+- `SeedData:DefaultUserPassword` is **required** when `SeedData:Enabled=true` and sets the password hashed via ASP.NET Core Identity's `PasswordHasher<User>` for newly seeded users (no default password is committed to source).
 
 ## Idempotency & Sequence Synchronization
 
@@ -43,6 +43,7 @@ All cross-service projections and Reporting read models are derived from canonic
 ```bash
 DOTNET_ENVIRONMENT=Development \
 SeedData__Enabled=true \
+SeedData__DefaultUserPassword="<local-dev-user-password>" \
 ConnectionStrings__Identity="Host=localhost;Port=5432;Database=carddemo_identity;Username=carddemo;Password=<dev-password>" \
 ConnectionStrings__Account="Host=localhost;Port=5432;Database=carddemo_account;Username=carddemo;Password=<dev-password>" \
 ConnectionStrings__Card="Host=localhost;Port=5432;Database=carddemo_card;Username=carddemo;Password=<dev-password>" \

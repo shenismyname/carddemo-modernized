@@ -155,7 +155,12 @@ public sealed class SeedDataTests
     {
         using var fixture = new SeedTestFixture();
         var dataset = SeedDataset.CreateDefault();
-        var options = new SeedDataOptions { Enabled = true, ProjectionMode = SeedProjectionMode.Direct };
+        var options = new SeedDataOptions
+        {
+            Enabled = true,
+            ProjectionMode = SeedProjectionMode.Direct,
+            DefaultUserPassword = "LocalDevPassword!1"
+        };
 
         var report = await fixture.Orchestrator.RunAsync(options, "Development", dataset);
         Assert.True(report.Executed);
@@ -251,11 +256,26 @@ public sealed class SeedDataTests
     }
 
     [Fact]
+    public async Task SeedData_WhenEnabledWithoutPassword_ThrowsInvalidOperationException()
+    {
+        using var fixture = new SeedTestFixture();
+        var options = new SeedDataOptions { Enabled = true, DefaultUserPassword = null };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Orchestrator.RunAsync(options, "Development"));
+    }
+
+    [Fact]
     public async Task SeedData_WhenRunTwice_IsIdempotentWithUnchangedRowCounts()
     {
         using var fixture = new SeedTestFixture();
         var dataset = SeedDataset.CreateDefault();
-        var options = new SeedDataOptions { Enabled = true, ProjectionMode = SeedProjectionMode.Direct };
+        var options = new SeedDataOptions
+        {
+            Enabled = true,
+            ProjectionMode = SeedProjectionMode.Direct,
+            DefaultUserPassword = "LocalDevPassword!1"
+        };
 
         var firstRun = await fixture.Orchestrator.RunAsync(options, "Development", dataset);
         var secondRun = await fixture.Orchestrator.RunAsync(options, "Development", dataset);
@@ -276,7 +296,12 @@ public sealed class SeedDataTests
     {
         using var fixture = new SeedTestFixture();
         var dataset = SeedDataset.CreateDefault();
-        var options = new SeedDataOptions { Enabled = true, ProjectionMode = SeedProjectionMode.Outbox };
+        var options = new SeedDataOptions
+        {
+            Enabled = true,
+            ProjectionMode = SeedProjectionMode.Outbox,
+            DefaultUserPassword = "LocalDevPassword!1"
+        };
 
         var firstRun = await fixture.Orchestrator.RunAsync(options, "Development", dataset);
         Assert.True(firstRun.Executed);
@@ -313,7 +338,12 @@ public sealed class SeedDataTests
         Assert.Contains(PaymentDbContext.PaymentTranIdSequenceName, SequenceSyncSql.PaymentsSequence, StringComparison.Ordinal);
 
         using var fixture = new SeedTestFixture();
-        var options = new SeedDataOptions { Enabled = true, ProjectionMode = SeedProjectionMode.Direct };
+        var options = new SeedDataOptions
+        {
+            Enabled = true,
+            ProjectionMode = SeedProjectionMode.Direct,
+            DefaultUserPassword = "LocalDevPassword!1"
+        };
         await fixture.Orchestrator.RunAsync(options, "Development");
 
         var nextCustId = await fixture.AccountDb.NextCustomerIdAsync();

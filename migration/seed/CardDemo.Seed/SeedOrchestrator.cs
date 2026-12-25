@@ -35,6 +35,12 @@ public sealed class SeedOrchestrator(
             return new SeedRunReport(false, reason, Array.Empty<ServiceSeedResult>());
         }
 
+        if (string.IsNullOrWhiteSpace(options.DefaultUserPassword))
+        {
+            throw new InvalidOperationException(
+                "SeedData:DefaultUserPassword must be configured when SeedData:Enabled is true.");
+        }
+
         var effectiveDataset = dataset ?? SeedDataset.CreateDefault();
         var results = new List<ServiceSeedResult>();
 

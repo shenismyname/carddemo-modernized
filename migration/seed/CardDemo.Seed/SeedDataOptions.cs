@@ -9,11 +9,10 @@ public enum SeedProjectionMode
 public sealed class SeedDataOptions
 {
     public const string SectionName = "SeedData";
-    public const string FallbackDevPassword = "DevSeedUser!2026";
 
     public bool Enabled { get; set; }
     public SeedProjectionMode ProjectionMode { get; set; } = SeedProjectionMode.Direct;
-    public string DefaultUserPassword { get; set; } = FallbackDevPassword;
+    public string? DefaultUserPassword { get; set; }
 
     public bool IsAllowedInEnvironment(string? environmentName) =>
         Enabled && !IsProductionEnvironment(environmentName);

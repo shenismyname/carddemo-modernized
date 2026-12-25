@@ -31,9 +31,13 @@ public sealed class IdentitySeeder(
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
-        var password = string.IsNullOrWhiteSpace(options.DefaultUserPassword)
-            ? SeedDataOptions.FallbackDevPassword
-            : options.DefaultUserPassword;
+        if (string.IsNullOrWhiteSpace(options.DefaultUserPassword))
+        {
+            throw new InvalidOperationException(
+                "SeedData:DefaultUserPassword must be configured before running IdentitySeeder.");
+        }
+
+        var password = options.DefaultUserPassword;
 
         foreach (var spec in dataset.Users)
         {
