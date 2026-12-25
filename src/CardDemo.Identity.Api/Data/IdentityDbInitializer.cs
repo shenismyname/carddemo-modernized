@@ -18,6 +18,7 @@ public static class IdentityDbInitializer
 
         if (db.Database.IsRelational())
         {
+            await BaselineLegacyEnsureCreatedSchemaAsync(db, cancellationToken);
             await db.Database.MigrateAsync(cancellationToken);
         }
         else
@@ -66,5 +67,34 @@ public static class IdentityDbInitializer
         db.Users.Add(admin);
         db.EnqueueOutbox(new IdentityUserCreated(admin.UserId, admin.FirstName, admin.LastName, admin.UserType));
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task BaselineLegacyEnsureCreatedSchemaAsync(
+        IdentityDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return;
+        }
+
+        const string sql = """
+            DO $$
+            BEGIN
+                IF to_regclass('public.users') IS NOT NULL
+                   AND to_regclass('public."__EFMigrationsHistory"') IS NULL THEN
+                    CREATE TABLE "__EFMigrationsHistory" (
+                        "MigrationId" character varying(150) NOT NULL,
+                        "ProductVersion" character varying(32) NOT NULL,
+                        CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
+                    );
+                    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                    VALUES ('20261225072751_InitialIdentitySchema', '9.0.3')
+                    ON CONFLICT DO NOTHING;
+                END IF;
+            END $$;
+            """;
+
+        await db.Database.ExecuteSqlRawAsync(sql, cancellationToken);
     }
 }
