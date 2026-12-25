@@ -153,6 +153,7 @@ public sealed class AccountConsumersTests
         Assert.Equal("account.account.upserted", outbox.EventType);
         var evt = JsonSerializer.Deserialize<AccountUpserted>(outbox.Payload, JsonOptions);
         Assert.Equal(0.00m, evt!.CurrBal);
+        Assert.Equal(paymentEvent.TranId, evt.LastPaymentTranId);
     }
 
     [Fact]
