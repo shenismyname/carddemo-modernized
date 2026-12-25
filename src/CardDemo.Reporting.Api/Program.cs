@@ -1,26 +1,48 @@
 using CardDemo.BuildingBlocks.Auth;
 using CardDemo.BuildingBlocks.Caching;
+using CardDemo.BuildingBlocks.Inbox;
 using CardDemo.BuildingBlocks.Messaging;
+using CardDemo.Reporting.Api.Consumers;
+using CardDemo.Reporting.Api.Data;
+using CardDemo.Reporting.Api.Endpoints;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks();
+builder.Services.AddDbContext<ReportingDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<IInboxStore, EfInboxStore<ReportingDbContext>>();
 builder.Services.AddCardDemoRedisCache(builder.Configuration);
-builder.Services.AddCardDemoMessaging(builder.Configuration);
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
-    builder.Services.AddCardDemoJwtAuth(builder.Configuration);
-}
+    bus.AddConsumer<IdentityUserCreatedConsumer>();
+    bus.AddConsumer<IdentityUserUpdatedConsumer>();
+    bus.AddConsumer<IdentityUserDeletedConsumer>();
+    bus.AddConsumer<AccountCustomerUpsertedConsumer>();
+    bus.AddConsumer<AccountUpsertedConsumer>();
+    bus.AddConsumer<CardUpsertedConsumer>();
+    bus.AddConsumer<CardXrefUpsertedConsumer>();
+    bus.AddConsumer<TransactionPostedConsumer>();
+    bus.AddConsumer<PaymentBillPaidConsumer>();
+    bus.AddConsumer<BatchPostingCompletedConsumer>();
+});
+builder.Services.AddCardDemoOutboxPublisher<ReportingDbContext>(builder.Configuration);
+builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
 var app = builder.Build();
 
-if (!string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
-{
-    app.UseAuthentication();
-    app.UseAuthorization();
-}
+await ReportingDbInitializer.InitializeAsync(app.Services);
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "CardDemo.Reporting.Api", status = "ok" }));
+app.MapReportEndpoints();
+app.MapStatementEndpoints();
 
 app.Run();
+
+public partial class Program;
