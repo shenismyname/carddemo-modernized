@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AccountService } from '../../core/services/account.service';
 import { PaymentService } from '../../core/services/payment.service';
 import { StatusMessageService } from '../../core/services/status-message.service';
@@ -127,6 +128,8 @@ export class BillPaymentComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private accountLoadSub: Subscription | null = null;
+  private historyLoadSub: Subscription | null = null;
   private readonly fb = inject(FormBuilder);
   private readonly accountService = inject(AccountService);
   private readonly paymentService = inject(PaymentService);
@@ -156,6 +159,10 @@ export class BillPaymentComponent implements OnInit {
           this.loadAccount(parsed);
         }
       } else {
+        this.accountLoadSub?.unsubscribe();
+        this.historyLoadSub?.unsubscribe();
+        this.loadingAccount.set(false);
+        this.loadingHistory.set(false);
         this.lookupForm.controls.acctId.setValue('');
         this.account.set(null);
         this.history.set(null);
@@ -186,35 +193,47 @@ export class BillPaymentComponent implements OnInit {
   }
 
   loadAccount(acctId: number): void {
+    this.accountLoadSub?.unsubscribe();
+    this.historyLoadSub?.unsubscribe();
+    this.account.set(null);
+    this.history.set(null);
     this.loadingAccount.set(true);
+    this.loadingHistory.set(false);
     this.confirmForm.controls.confirm.setValue('N');
-    this.accountService.getById(acctId).subscribe({
-      next: acct => {
-        this.account.set(acct);
-        this.loadingAccount.set(false);
-        this.loadHistory(acct.acctId, 1);
-      },
-      error: err => {
-        this.account.set(null);
-        this.history.set(null);
-        this.loadingAccount.set(false);
-        this.status.error(extractApiError(err, `Account ${acctId} not found.`));
-      }
-    });
+    this.accountLoadSub = this.accountService
+      .getById(acctId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: acct => {
+          this.account.set(acct);
+          this.loadingAccount.set(false);
+          this.loadHistory(acct.acctId, 1);
+        },
+        error: err => {
+          this.account.set(null);
+          this.history.set(null);
+          this.loadingAccount.set(false);
+          this.status.error(extractApiError(err, `Account ${acctId} not found.`));
+        }
+      });
   }
 
   loadHistory(acctId: number, page: number): void {
+    this.historyLoadSub?.unsubscribe();
     this.loadingHistory.set(true);
-    this.paymentService.list(page, 10, acctId).subscribe({
-      next: res => {
-        this.history.set(res);
-        this.loadingHistory.set(false);
-      },
-      error: err => {
-        this.loadingHistory.set(false);
-        this.status.error(extractApiError(err, 'Unable to load payment history.'));
-      }
-    });
+    this.historyLoadSub = this.paymentService
+      .list(page, 10, acctId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.history.set(res);
+          this.loadingHistory.set(false);
+        },
+        error: err => {
+          this.loadingHistory.set(false);
+          this.status.error(extractApiError(err, 'Unable to load payment history.'));
+        }
+      });
   }
 
   submitPayment(): void {
