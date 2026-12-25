@@ -57,6 +57,34 @@ services:
     networks:
       - carddemo-net
 
+  reporting-api:
+    build:
+      context: ..
+      dockerfile: src/CardDemo.Reporting.Api/Dockerfile
+    container_name: carddemo-reporting-api
+    environment:
+      ASPNETCORE_URLS: http://+:5006
+      Urls: http://+:5006
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=carddemo_reporting;Username=${POSTGRES_USER:-carddemo};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD in deploy/.env}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__VirtualHost: /
+      RabbitMq__Username: ${RABBITMQ_USER:-carddemo}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in deploy/.env}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in deploy/.env}
+    ports:
+      - "127.0.0.1:${REPORTING_API_PORT:-5006}:5006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - carddemo-net
+
 volumes:
   postgres_data:
   rabbitmq_data:
