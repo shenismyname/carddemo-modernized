@@ -1,6 +1,20 @@
 # CardDemo Modernized
 
-Event-driven .NET 9 microservices + Angular 19 modernization of AWS CardDemo. See [`docs/modernization-spec.md`](docs/modernization-spec.md) for architecture, schema, events, and execution phases.
+Event-driven .NET 9 microservices + Angular 19 modernization of AWS CardDemo.
+
+## Specs & Changes
+
+This repository uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) for spec-driven development:
+
+- **Current shipped behavior**: [`openspec/specs/`](openspec/specs/) — one capability spec per shipped domain (`identity`, `account`, `card`, `transaction`, `gateway`, `web`, `building-blocks`).
+- **Planned / in-progress phases**: [`openspec/changes/`](openspec/changes/) — one scoped change folder per remaining phase (`phase6-payment` through `phase12-angular-upgrade`), archived to [`openspec/changes/archive/`](openspec/changes/archive/) once shipped.
+- **Target architecture & migration plan**: [`docs/migration-plan.md`](docs/migration-plan.md) — end-state architecture, DDL, event catalog, and UI route reference cited by change proposals.
+
+Validate all specs and changes with:
+
+```bash
+npx @fission-ai/openspec validate --all --strict --no-interactive
+```
 
 ## Local Development & Testing
 
