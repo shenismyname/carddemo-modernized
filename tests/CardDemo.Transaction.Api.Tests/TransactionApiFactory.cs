@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using CardDemo.BuildingBlocks.Outbox;
 using CardDemo.Contracts;
@@ -20,9 +21,7 @@ namespace CardDemo.Transaction.Api.Tests;
 
 public sealed class TransactionApiFactory(string? jwtSigningKey = null) : WebApplicationFactory<Program>
 {
-    public const string DefaultTestSigningKey = "carddemo-phase5-test-signing-key-32bytes!";
-
-    public string SigningKey { get; } = jwtSigningKey ?? DefaultTestSigningKey;
+    public string SigningKey { get; } = jwtSigningKey ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public string DatabaseName { get; } = $"transaction-tests-{Guid.NewGuid():N}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
