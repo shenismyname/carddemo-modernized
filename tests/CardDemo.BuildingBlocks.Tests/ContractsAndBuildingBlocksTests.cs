@@ -171,4 +171,37 @@ public sealed class ContractsAndBuildingBlocksTests
         Assert.False(await store.IsTokenRevokedAsync("ADMIN001", t0.AddMilliseconds(1).ToUnixTimeMilliseconds()));
         Assert.False(await store.IsTokenRevokedAsync("OTHER001", t0.ToUnixTimeMilliseconds()));
     }
+
+    private sealed class RecordingCacheService : ICacheService
+    {
+        public TimeSpan? LastTtl { get; private set; }
+
+        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<T?>(default);
+
+        public Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken cancellationToken = default)
+        {
+            LastTtl = ttl;
+            return Task.CompletedTask;
+        }
+
+        public Task<T?> GetOrSetAsync<T>(string key, Func<CancellationToken, Task<T?>> factory, TimeSpan? ttl = null, CancellationToken cancellationToken = default) =>
+            factory(cancellationToken);
+
+        public Task RemoveAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task RedisTokenRevocationStore_NonPositiveAccessTokenMinutes_FallsBackToDefault15MinuteTtl()
+    {
+        var recordingCache = new RecordingCacheService();
+        var store = new RedisTokenRevocationStore(
+            Options.Create(new JwtOptions { AccessTokenMinutes = 0 }),
+            recordingCache);
+
+        await store.RevokeUserTokensAsync("ADMIN001", DateTimeOffset.UtcNow);
+
+        Assert.Equal(TimeSpan.FromMinutes(17), recordingCache.LastTtl);
+    }
 }

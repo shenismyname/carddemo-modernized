@@ -20,7 +20,8 @@ public sealed class RedisTokenRevocationStore(
     IOptions<JwtOptions> jwtOptions,
     ICacheService? cache = null) : ITokenRevocationStore
 {
-    private readonly TimeSpan _ttl = TimeSpan.FromMinutes(Math.Max(1, jwtOptions.Value.AccessTokenMinutes) + 2);
+    private readonly TimeSpan _ttl = TimeSpan.FromMinutes(
+        (jwtOptions.Value.AccessTokenMinutes > 0 ? jwtOptions.Value.AccessTokenMinutes : 15) + 2);
 
     public Task RevokeUserTokensAsync(
         string userId,
