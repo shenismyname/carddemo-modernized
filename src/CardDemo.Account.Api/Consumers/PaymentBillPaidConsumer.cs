@@ -19,6 +19,11 @@ public sealed class PaymentBillPaidConsumer(
     {
         var evt = context.Message;
         var ct = context.CancellationToken;
+        var isRelational = db.Database.IsRelational();
+
+        await using var transaction = isRelational
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
 
         if (!await inboxStore.TryRecordAsync(evt.EventId, ct))
         {
@@ -26,7 +31,12 @@ public sealed class PaymentBillPaidConsumer(
             return;
         }
 
-        var account = await db.Accounts.FirstOrDefaultAsync(a => a.AcctId == evt.AcctId, ct);
+        var account = isRelational
+            ? await db.Accounts
+                .FromSqlInterpolated($"SELECT * FROM accounts WHERE acct_id = {evt.AcctId} FOR UPDATE")
+                .FirstOrDefaultAsync(ct)
+            : await db.Accounts.FirstOrDefaultAsync(a => a.AcctId == evt.AcctId, ct);
+
         if (account is null)
         {
             logger.LogWarning(
@@ -34,6 +44,10 @@ public sealed class PaymentBillPaidConsumer(
                 evt.AcctId,
                 evt.TranId,
                 evt.EventId);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(ct);
+            }
             return;
         }
 
@@ -42,6 +56,11 @@ public sealed class PaymentBillPaidConsumer(
 
         db.EnqueueOutbox(AccountResponse.ToUpsertedEvent(account));
         await db.SaveChangesAsync(ct);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
 
         await cache.RemoveAsync(CacheKeys.Account(account.AcctId), ct);
     }
