@@ -31,7 +31,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             {
                 userTypeProp.HasColumnType("char(1)");
             }
-            b.Property(x => x.FailedLoginAttempts).HasColumnName("failed_login_attempts").HasDefaultValue(0);
+            b.Property(x => x.FailedLoginAttempts).HasColumnName("failed_login_attempts").HasDefaultValue(0).IsConcurrencyToken();
             b.Property(x => x.LockoutStage).HasColumnName("lockout_stage").HasDefaultValue(0);
             b.Property(x => x.LockoutUntil).HasColumnName("lockout_until");
             b.Property(x => x.IsLocked).HasColumnName("is_locked").HasDefaultValue(false);

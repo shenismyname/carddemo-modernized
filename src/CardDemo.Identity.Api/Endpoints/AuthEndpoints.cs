@@ -73,20 +73,12 @@ public static class AuthEndpoints
         var verification = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
-            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
+            var outcome = await RecordFailedLoginWithRetryAsync(db, user, now, cancellationToken);
 
             if (outcome == LoginLockoutOutcome.PermanentLock)
             {
-                var activeTokens = await db.RefreshTokens
-                    .Where(t => t.UserId == user.UserId && t.RevokedAt == null)
-                    .ToListAsync(cancellationToken);
-                foreach (var token in activeTokens)
-                {
-                    token.RevokedAt = now;
-                }
+                await RevokeActiveRefreshTokensAsync(db, user.UserId, now, cancellationToken);
             }
-
-            await db.SaveChangesAsync(cancellationToken);
 
             return outcome switch
             {
@@ -123,6 +115,75 @@ public static class AuthEndpoints
             refreshToken.PlaintextToken,
             refreshToken.ExpiresAt,
             ToProfile(user)));
+    }
+
+    private static async Task<LoginLockoutOutcome> RecordFailedLoginWithRetryAsync(
+        IdentityDbContext db,
+        User user,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (user.IsLocked)
+            {
+                return LoginLockoutOutcome.PermanentLock;
+            }
+
+            if (user.LockoutUntil is not null && user.LockoutUntil > now)
+            {
+                return LoginLockoutOutcome.TemporaryBackoff;
+            }
+
+            var outcome = LoginLockoutPolicy.RecordFailedAttempt(user, now);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return outcome;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 2)
+            {
+                await db.Entry(user).ReloadAsync(cancellationToken);
+            }
+        }
+
+        return LoginLockoutPolicy.RecordFailedAttempt(user, now);
+    }
+
+    private static async Task RevokeActiveRefreshTokensAsync(
+        IdentityDbContext db,
+        string userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var activeTokens = await db.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+            if (activeTokens.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var token in activeTokens)
+            {
+                token.RevokedAt = now;
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt == 0)
+            {
+                foreach (var token in activeTokens)
+                {
+                    db.Entry(token).State = EntityState.Detached;
+                }
+            }
+        }
     }
 
     private static IResult AccountLockedResult() => Results.Json(
