@@ -5,6 +5,7 @@ using CardDemo.BuildingBlocks.Messaging;
 using CardDemo.Payment.Api.Consumers;
 using CardDemo.Payment.Api.Data;
 using CardDemo.Payment.Api.Endpoints;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,8 +17,8 @@ builder.Services.AddScoped<IInboxStore, EfInboxStore<PaymentDbContext>>();
 builder.Services.AddCardDemoRedisCache(builder.Configuration);
 builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
-    bus.AddConsumer<AccountUpsertedConsumer>();
-    bus.AddConsumer<TransactionPostedConsumer>();
+    bus.AddConsumer<AccountUpsertedConsumer>().Endpoint(e => e.Name = "payment-account-upserted");
+    bus.AddConsumer<TransactionPostedConsumer>().Endpoint(e => e.Name = "payment-transaction-posted");
 });
 builder.Services.AddCardDemoOutboxPublisher<PaymentDbContext>(builder.Configuration);
 builder.Services.AddCardDemoJwtAuth(builder.Configuration);

@@ -4,6 +4,7 @@ using CardDemo.Payment.Api.Consumers;
 using CardDemo.Payment.Api.Data;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -165,6 +166,18 @@ public sealed class PaymentConsumersTests
 
         Assert.Equal(1, await db.AccountProjections.CountAsync());
         Assert.True(await inbox.HasProcessedAsync(unknownAcctTxn.EventId));
+    }
+
+    [Fact]
+    public async Task ConsumerEndpoints_UsePaymentPrefixedQueueNames()
+    {
+        await using var factory = new PaymentApiFactory();
+        var formatter = factory.Services.GetRequiredService<IEndpointNameFormatter>();
+        var accountEndpoint = factory.Services.GetRequiredService<IEndpointDefinition<AccountUpsertedConsumer>>();
+        var transactionEndpoint = factory.Services.GetRequiredService<IEndpointDefinition<TransactionPostedConsumer>>();
+
+        Assert.Equal("payment-account-upserted", accountEndpoint.GetEndpointName(formatter));
+        Assert.Equal("payment-transaction-posted", transactionEndpoint.GetEndpointName(formatter));
     }
 
     private static ConsumeContext<T> CreateConsumeContext<T>(T message) where T : class =>
