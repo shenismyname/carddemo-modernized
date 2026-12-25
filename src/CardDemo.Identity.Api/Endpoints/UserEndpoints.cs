@@ -169,11 +169,10 @@ public static class UserEndpoints
             LoginLockoutPolicy.Reset(user);
         }
 
-        DateTimeOffset? revokedAt = null;
-        if (passwordChanged || roleChanged)
+        var shouldRevokeTokens = passwordChanged || roleChanged;
+        if (shouldRevokeTokens)
         {
             var now = timeProvider.GetUtcNow();
-            revokedAt = now;
             var activeTokens = await db.RefreshTokens
                 .Where(t => t.UserId == normalized && t.RevokedAt == null)
                 .ToListAsync(cancellationToken);
@@ -187,9 +186,9 @@ public static class UserEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
 
-        if (revokedAt is not null)
+        if (shouldRevokeTokens)
         {
-            await tokenRevocationStore.RevokeUserTokensAsync(user.UserId, revokedAt.Value, cancellationToken);
+            await tokenRevocationStore.RevokeUserTokensAsync(user.UserId, timeProvider.GetUtcNow(), cancellationToken);
         }
 
         return Results.Ok(ToDto(user));
