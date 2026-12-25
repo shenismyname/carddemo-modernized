@@ -73,7 +73,8 @@ public static class IdentityDbInitializer
         IdentityDbContext db,
         CancellationToken cancellationToken)
     {
-        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) != true)
+        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) != true
+            || !await db.Database.CanConnectAsync(cancellationToken))
         {
             return;
         }
