@@ -5,6 +5,7 @@ Use `openspec/specs/` as the source of truth for current shipped behavior, `open
 ## 1. Architecture Guardrails
 - **Event-only inter-service communication**: Microservices communicate exclusively through RabbitMQ + MassTransit events defined in `src/CardDemo.Contracts/Events/`. Never add synchronous HTTP or gRPC calls between microservices.
 - **Database-per-service**: Each service connects only to its own PostgreSQL database (`carddemo_<service>`). Any data owned by another service must be stored in local projection tables updated by event consumers.
+- **Read-only projections (single-owner writes)**: Each domain may only mutate its own entities. Local projection tables (`*_projection`, `*Projection` entities) are strictly read-only outside their owning `*.upserted` event consumer(s) — never mutate projection entities in HTTP endpoints or non-`*.upserted` consumers. Projection entities MUST have non-public property setters and expose explicit `Apply(...)` methods called only by `*UpsertedConsumer` classes (enforced by CI architecture tests).
 - **Outbox & Inbox required**:
   - Publish domain events by calling `dbContext.EnqueueOutbox(@event)` inside the same database transaction as the state change (implemented via `IMessagingDbContext` + `OutboxPublisherService<TDbContext>`).
   - Deduplicate every event consumer with `IInboxStore.TryRecordAsync(@event.EventId)` so redeliveries are idempotent.

@@ -344,12 +344,8 @@ public sealed class CardEndpointsTests
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CardDbContext>();
-            db.AccountProjections.Add(new AccountProjection
-            {
-                AcctId = 999L,
-                Status = 'Y',
-                GroupId = "GRP999"
-            });
+            db.AccountProjections.Add(AccountProjection.FromEvent(
+                new CardDemo.Contracts.Events.AccountUpserted(999L, 'Y', 0m, 0m, "GRP999")));
             await db.SaveChangesAsync();
         }
 

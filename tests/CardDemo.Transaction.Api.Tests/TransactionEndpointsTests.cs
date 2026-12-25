@@ -25,12 +25,8 @@ public sealed class TransactionEndpointsTests
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TransactionDbContext>();
-        db.CardProjections.Add(new CardProjection
-        {
-            CardNum = cardNum,
-            AcctId = acctId,
-            CustId = custId
-        });
+        db.CardProjections.Add(CardProjection.FromEvent(
+            new CardDemo.Contracts.Events.CardXrefUpserted(cardNum, custId, acctId)));
         await db.SaveChangesAsync();
     }
 

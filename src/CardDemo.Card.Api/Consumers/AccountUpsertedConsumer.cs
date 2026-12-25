@@ -28,27 +28,12 @@ public sealed class AccountUpsertedConsumer(
             return;
         }
 
-        var normalizedStatus = char.ToUpperInvariant(evt.Status);
-        var normalizedGroupId = string.IsNullOrWhiteSpace(evt.GroupId) ? null : evt.GroupId.Trim();
-
         var projection = await db.AccountProjections.FirstOrDefaultAsync(p => p.AcctId == evt.AcctId, ct);
         if (projection is null)
         {
-            db.AccountProjections.Add(new AccountProjection
-            {
-                AcctId = evt.AcctId,
-                Status = normalizedStatus,
-                GroupId = normalizedGroupId,
-                LastEventOccurredAt = evt.OccurredAt
-            });
+            db.AccountProjections.Add(AccountProjection.FromEvent(evt));
         }
-        else if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
-        {
-            projection.Status = normalizedStatus;
-            projection.GroupId = normalizedGroupId;
-            projection.LastEventOccurredAt = evt.OccurredAt;
-        }
-        else
+        else if (!projection.Apply(evt))
         {
             logger.LogDebug(
                 "Ignoring out-of-order account.account.upserted event {EventId} ({OccurredAt}) for account {AcctId}; latest applied is {Latest}.",
