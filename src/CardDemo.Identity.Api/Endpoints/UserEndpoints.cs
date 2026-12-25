@@ -140,6 +140,16 @@ public static class UserEndpoints
             return Results.NotFound(new { message = "User ID not found." });
         }
 
+        var isCurrentlyAdmin = char.ToUpperInvariant(user.UserType) == 'A';
+        if (isCurrentlyAdmin && userType != 'A')
+        {
+            var adminCount = await db.Users.CountAsync(u => u.UserType == 'A', cancellationToken);
+            if (adminCount <= 1)
+            {
+                return Results.BadRequest(new { message = "Cannot demote the last remaining administrator." });
+            }
+        }
+
         var roleChanged = char.ToUpperInvariant(user.UserType) != userType;
         var passwordChanged = !string.IsNullOrWhiteSpace(request.Password);
 
@@ -181,6 +191,15 @@ public static class UserEndpoints
         if (user is null)
         {
             return Results.NotFound(new { message = "User ID not found." });
+        }
+
+        if (char.ToUpperInvariant(user.UserType) == 'A')
+        {
+            var adminCount = await db.Users.CountAsync(u => u.UserType == 'A', cancellationToken);
+            if (adminCount <= 1)
+            {
+                return Results.BadRequest(new { message = "Cannot delete the last remaining administrator." });
+            }
         }
 
         var tokens = await db.RefreshTokens

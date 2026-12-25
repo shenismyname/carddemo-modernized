@@ -157,4 +157,23 @@ public sealed class UserEndpointsTests
         var refreshResp = await userClient.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(userAuth.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
     }
+
+    [Fact]
+    public async Task LastAdmin_CannotBeDemotedOrDeleted()
+    {
+        await using var factory = new IdentityWebApplicationFactory();
+        var adminCred = $"Admin-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("ADMIN001", "Root", "Admin", adminCred, 'A');
+
+        using var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", adminCred));
+        var auth = await login.Content.ReadFromJsonAsync<AuthResponse>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+
+        var demoteResp = await client.PutAsJsonAsync("/api/users/ADMIN001", new UpdateUserRequest("Root", "Admin", null, "U"));
+        Assert.Equal(HttpStatusCode.BadRequest, demoteResp.StatusCode);
+
+        var deleteResp = await client.DeleteAsync("/api/users/ADMIN001");
+        Assert.Equal(HttpStatusCode.BadRequest, deleteResp.StatusCode);
+    }
 }
