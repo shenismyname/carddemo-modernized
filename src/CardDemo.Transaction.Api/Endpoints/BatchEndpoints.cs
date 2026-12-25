@@ -1,3 +1,4 @@
+using System.Globalization;
 using CardDemo.Contracts;
 using CardDemo.Transaction.Api.Batch;
 using CardDemo.Transaction.Api.Data;
@@ -60,7 +61,7 @@ public static class BatchEndpoints
             });
         }
 
-        var runKey = request.RunDate.ToString("yyyy-MM-dd");
+        var runKey = request.RunDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var alreadyPosted = await db.BatchJobRuns
             .AsNoTracking()
             .AnyAsync(
