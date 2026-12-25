@@ -255,6 +255,18 @@ public sealed class CardEndpointsTests
         Assert.Contains("activeStatus", problemBody);
         Assert.Contains("custId", problemBody);
 
+        // Omitting cvvCd in JSON must be rejected rather than defaulting to 0
+        var missingCvvResp = await client.PostAsJsonAsync("/api/cards", new
+        {
+            cardNum = "4111222233339999",
+            acctId = 100L,
+            embossedName = "Missing Cvv",
+            expirationDate = "2028-05-01",
+            activeStatus = 'Y'
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingCvvResp.StatusCode);
+        Assert.Contains("cvvCd", await missingCvvResp.Content.ReadAsStringAsync());
+
         // All-zero card number rejected
         var zeroCardResp = await client.PostAsJsonAsync("/api/cards", new CreateCardRequest(
             CardNum: "0000000000000000",

@@ -55,7 +55,7 @@ public sealed record AccountProjectionResponse(
 public sealed record CreateCardRequest(
     string CardNum,
     long AcctId,
-    short CvvCd,
+    short? CvvCd,
     string EmbossedName,
     DateOnly ExpirationDate,
     char ActiveStatus,
@@ -88,7 +88,14 @@ public static class CardValidator
 
         ValidateCardNum(request.CardNum, errors);
         ValidateAcctId(request.AcctId, errors);
-        ValidateCvv(request.CvvCd, errors);
+        if (!request.CvvCd.HasValue)
+        {
+            errors["cvvCd"] = ["cvvCd is required."];
+        }
+        else
+        {
+            ValidateCvv(request.CvvCd.Value, errors);
+        }
         ValidateEmbossedName(request.EmbossedName, errors);
         ValidateExpirationDate(request.ExpirationDate, errors);
         ValidateActiveStatus(request.ActiveStatus, errors);

@@ -141,7 +141,7 @@ public static class CardEndpoints
         {
             CardNum = normalizedCardNum,
             AcctId = request.AcctId,
-            CvvCd = request.CvvCd,
+            CvvCd = request.CvvCd!.Value,
             EmbossedName = request.EmbossedName.Trim(),
             ExpirationDate = request.ExpirationDate,
             ActiveStatus = char.ToUpperInvariant(request.ActiveStatus)
