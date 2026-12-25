@@ -69,12 +69,12 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
 
         foreach (var src in dataset.DisclosureGroups)
         {
-            var existing = await db.DisclosureGroups.FirstOrDefaultAsync(
+            var exists = await db.DisclosureGroups.AnyAsync(
                 d => d.AcctGroupId == src.AcctGroupId &&
                      d.TypeCd == src.TypeCd &&
                      d.CatCd == src.CatCd,
                 cancellationToken);
-            if (existing is null)
+            if (!exists)
             {
                 db.DisclosureGroups.Add(new DisclosureGroup
                 {
@@ -83,10 +83,6 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                     CatCd = src.CatCd,
                     InterestRate = src.InterestRate
                 });
-            }
-            else
-            {
-                existing.InterestRate = src.InterestRate;
             }
         }
 
