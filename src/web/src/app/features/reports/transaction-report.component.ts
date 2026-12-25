@@ -169,7 +169,7 @@ export class TransactionReportComponent implements OnInit {
     from: [''],
     to: [''],
     groupBy: ['account' as ReportGroupBy, [Validators.required]],
-    acctId: ['']
+    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]]
   });
 
   ngOnInit(): void {
@@ -193,7 +193,11 @@ export class TransactionReportComponent implements OnInit {
     this.onPresetChange();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.status.error('Please enter both From and To dates for a custom report.');
+      if (this.form.controls.acctId.invalid) {
+        this.status.error('Account ID must be numeric (up to 11 digits).');
+      } else {
+        this.status.error('Please enter both From and To dates for a custom report.');
+      }
       return;
     }
 

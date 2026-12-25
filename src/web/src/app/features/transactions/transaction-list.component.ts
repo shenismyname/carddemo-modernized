@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TransactionService } from '../../core/services/transaction.service';
 import { StatusMessageService } from '../../core/services/status-message.service';
@@ -96,7 +96,7 @@ export class TransactionListComponent implements OnInit {
   readonly filterForm = this.fb.nonNullable.group({
     tranId: [''],
     cardNum: [''],
-    acctId: ['']
+    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]]
   });
 
   ngOnInit(): void {
@@ -104,6 +104,11 @@ export class TransactionListComponent implements OnInit {
   }
 
   onFilter(): void {
+    if (this.filterForm.invalid) {
+      this.filterForm.markAllAsTouched();
+      this.status.error('Account ID must be numeric (up to 11 digits).');
+      return;
+    }
     this.status.clear();
     this.loadPage(1);
   }

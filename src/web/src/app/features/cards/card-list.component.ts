@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CardService } from '../../core/services/card.service';
 import { StatusMessageService } from '../../core/services/status-message.service';
@@ -102,7 +102,7 @@ export class CardListComponent implements OnInit {
   readonly paged = signal<PagedResponse<CardDto> | null>(null);
 
   readonly filterForm = this.fb.nonNullable.group({
-    acctId: [''],
+    acctId: ['', [Validators.pattern(/^\d{1,11}$/)]],
     cardNum: ['', [cardNumberValidator]],
     status: ['' as '' | 'Y' | 'N']
   });
