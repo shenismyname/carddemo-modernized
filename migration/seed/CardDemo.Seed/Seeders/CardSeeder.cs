@@ -30,8 +30,8 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
 
         foreach (var src in dataset.Cards)
         {
-            var existing = await db.Cards.FirstOrDefaultAsync(c => c.CardNum == src.CardNum, cancellationToken);
-            if (existing is null)
+            var exists = await db.Cards.AnyAsync(c => c.CardNum == src.CardNum, cancellationToken);
+            if (!exists)
             {
                 db.Cards.Add(new Card.Api.Entities.Card
                 {
@@ -56,20 +56,12 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
                     });
                 }
             }
-            else
-            {
-                existing.AcctId = src.AcctId;
-                existing.CvvCd = src.CvvCd;
-                existing.EmbossedName = src.EmbossedName;
-                existing.ExpirationDate = src.ExpirationDate;
-                existing.ActiveStatus = src.ActiveStatus;
-            }
         }
 
         foreach (var src in dataset.CardXrefs)
         {
-            var existing = await db.CardXrefs.FirstOrDefaultAsync(x => x.CardNum == src.CardNum, cancellationToken);
-            if (existing is null)
+            var exists = await db.CardXrefs.AnyAsync(x => x.CardNum == src.CardNum, cancellationToken);
+            if (!exists)
             {
                 db.CardXrefs.Add(new CardXref
                 {
@@ -86,25 +78,16 @@ public sealed class CardSeeder(CardDbContext db) : IServiceSeeder
                     });
                 }
             }
-            else
-            {
-                existing.CustId = src.CustId;
-                existing.AcctId = src.AcctId;
-            }
         }
 
         if (options.ProjectionMode == SeedProjectionMode.Direct)
         {
             foreach (var evt in dataset.ToAccountUpsertedEvents())
             {
-                var existing = await db.AccountProjections.FirstOrDefaultAsync(a => a.AcctId == evt.AcctId, cancellationToken);
-                if (existing is null)
+                var exists = await db.AccountProjections.AnyAsync(a => a.AcctId == evt.AcctId, cancellationToken);
+                if (!exists)
                 {
                     db.AccountProjections.Add(AccountProjection.FromEvent(evt));
-                }
-                else
-                {
-                    existing.Apply(evt);
                 }
             }
         }

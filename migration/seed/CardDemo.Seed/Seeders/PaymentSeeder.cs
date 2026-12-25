@@ -30,8 +30,10 @@ public sealed class PaymentSeeder(PaymentDbContext db) : IServiceSeeder
 
         foreach (var src in dataset.Payments)
         {
-            var existing = await db.Payments.FirstOrDefaultAsync(p => p.PaymentId == src.PaymentId, cancellationToken);
-            if (existing is null)
+            var exists = await db.Payments.AnyAsync(
+                p => p.PaymentId == src.PaymentId || p.TranId == src.TranId,
+                cancellationToken);
+            if (!exists)
             {
                 db.Payments.Add(new Payment.Api.Entities.Payment
                 {
@@ -51,28 +53,16 @@ public sealed class PaymentSeeder(PaymentDbContext db) : IServiceSeeder
                     });
                 }
             }
-            else
-            {
-                existing.AcctId = src.AcctId;
-                existing.Amount = src.Amount;
-                existing.TranId = src.TranId;
-                existing.Status = src.Status;
-                existing.PaidTs = src.PaidTs;
-            }
         }
 
         if (options.ProjectionMode == SeedProjectionMode.Direct)
         {
             foreach (var evt in dataset.ToAccountUpsertedEvents())
             {
-                var existing = await db.AccountProjections.FirstOrDefaultAsync(a => a.AcctId == evt.AcctId, cancellationToken);
-                if (existing is null)
+                var exists = await db.AccountProjections.AnyAsync(a => a.AcctId == evt.AcctId, cancellationToken);
+                if (!exists)
                 {
                     db.AccountProjections.Add(AccountProjection.FromEvent(evt));
-                }
-                else
-                {
-                    existing.Apply(evt);
                 }
             }
         }

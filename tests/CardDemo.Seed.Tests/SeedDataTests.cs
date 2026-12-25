@@ -292,6 +292,55 @@ public sealed class SeedDataTests
     }
 
     [Fact]
+    public async Task SeedData_WhenReRunAfterLiveMutations_PreservesDemotionsBalancesTransactionsAndPaymentRefs()
+    {
+        using var fixture = new SeedTestFixture();
+        var dataset = SeedDataset.CreateDefault();
+        var options = new SeedDataOptions
+        {
+            Enabled = true,
+            ProjectionMode = SeedProjectionMode.Direct,
+            DefaultUserPassword = "LocalDevPassword!1"
+        };
+
+        // Pre-populate an API payment reusing a seeded TranId with a different PaymentId
+        var seededPayment = dataset.Payments[0];
+        fixture.PaymentDb.Payments.Add(new Payment.Api.Entities.Payment
+        {
+            PaymentId = "PAY_API_EXISTING",
+            AcctId = seededPayment.AcctId,
+            Amount = 99.99m,
+            TranId = seededPayment.TranId,
+            Status = "COMPLETED",
+            PaidTs = dataset.SeedTimestamp.AddDays(1)
+        });
+        await fixture.PaymentDb.SaveChangesAsync();
+
+        await fixture.Orchestrator.RunAsync(options, "Development", dataset);
+
+        // Simulate live operational changes after initial seed
+        var admin = await fixture.IdentityDb.Users.SingleAsync(u => u.UserId == "ADMIN001");
+        admin.UserType = 'U';
+        await fixture.IdentityDb.SaveChangesAsync();
+
+        var account = await fixture.AccountDb.Accounts.SingleAsync(a => a.AcctId == dataset.Accounts[0].AcctId);
+        account.CurrBal = 0m;
+        await fixture.AccountDb.SaveChangesAsync();
+
+        var postedTx = await fixture.TransactionDb.Transactions.SingleAsync(t => t.TranId == dataset.Transactions[0].TranId);
+        postedTx.Amt = 777.77m;
+        await fixture.TransactionDb.SaveChangesAsync();
+
+        // Re-run seeder
+        await fixture.Orchestrator.RunAsync(options, "Development", dataset);
+
+        Assert.Equal('U', (await fixture.IdentityDb.Users.AsNoTracking().SingleAsync(u => u.UserId == "ADMIN001")).UserType);
+        Assert.Equal(0m, (await fixture.AccountDb.Accounts.AsNoTracking().SingleAsync(a => a.AcctId == dataset.Accounts[0].AcctId)).CurrBal);
+        Assert.Equal(777.77m, (await fixture.TransactionDb.Transactions.AsNoTracking().SingleAsync(t => t.TranId == dataset.Transactions[0].TranId)).Amt);
+        Assert.Equal(1, await fixture.PaymentDb.Payments.AsNoTracking().CountAsync(p => p.TranId == seededPayment.TranId));
+    }
+
+    [Fact]
     public async Task SeedData_OutboxMode_EnqueuesContractEventsIdempotently()
     {
         using var fixture = new SeedTestFixture();

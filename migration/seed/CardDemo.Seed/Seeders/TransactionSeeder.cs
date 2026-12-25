@@ -96,8 +96,8 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
 
         foreach (var src in dataset.Transactions)
         {
-            var existing = await db.Transactions.FirstOrDefaultAsync(t => t.TranId == src.TranId, cancellationToken);
-            if (existing is null)
+            var exists = await db.Transactions.AnyAsync(t => t.TranId == src.TranId, cancellationToken);
+            if (!exists)
             {
                 db.Transactions.Add(new Transaction.Api.Entities.Transaction
                 {
@@ -135,29 +135,14 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                     });
                 }
             }
-            else
-            {
-                existing.TypeCd = src.TypeCd;
-                existing.CatCd = src.CatCd;
-                existing.Source = src.Source;
-                existing.Description = src.Description;
-                existing.Amt = src.Amt;
-                existing.MerchantId = src.MerchantId;
-                existing.MerchantName = src.MerchantName;
-                existing.MerchantCity = src.MerchantCity;
-                existing.MerchantZip = src.MerchantZip;
-                existing.CardNum = src.CardNum;
-                existing.OrigTs = src.OrigTs;
-                existing.ProcTs = src.ProcTs;
-            }
         }
 
         foreach (var src in dataset.TranCatBalances)
         {
-            var existing = await db.TranCatBalances.FirstOrDefaultAsync(
+            var exists = await db.TranCatBalances.AnyAsync(
                 b => b.AcctId == src.AcctId && b.TypeCd == src.TypeCd && b.CatCd == src.CatCd,
                 cancellationToken);
-            if (existing is null)
+            if (!exists)
             {
                 db.TranCatBalances.Add(new TranCatBal
                 {
@@ -167,25 +152,19 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                     Balance = src.Balance
                 });
             }
-            else
-            {
-                existing.Balance = src.Balance;
-            }
         }
 
         if (options.ProjectionMode == SeedProjectionMode.Direct)
         {
+            var insertedCards = new HashSet<string>(StringComparer.Ordinal);
             foreach (var evt in dataset.ToCardUpsertedEvents())
             {
                 var cardNum = evt.CardNum.Trim();
-                var existing = await db.CardProjections.FirstOrDefaultAsync(c => c.CardNum == cardNum, cancellationToken);
-                if (existing is null)
+                var exists = await db.CardProjections.AnyAsync(c => c.CardNum == cardNum, cancellationToken);
+                if (!exists)
                 {
                     db.CardProjections.Add(CardProjection.FromEvent(evt));
-                }
-                else
-                {
-                    existing.Apply(evt);
+                    insertedCards.Add(cardNum);
                 }
             }
 
@@ -199,7 +178,7 @@ public sealed class TransactionSeeder(TransactionDbContext db) : IServiceSeeder
                 {
                     db.CardProjections.Add(CardProjection.FromEvent(evt));
                 }
-                else
+                else if (insertedCards.Contains(cardNum) || existing.CustId == 0)
                 {
                     existing.Apply(evt);
                 }

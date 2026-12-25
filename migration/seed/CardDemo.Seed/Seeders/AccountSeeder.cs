@@ -31,8 +31,8 @@ public sealed class AccountSeeder(AccountDbContext db) : IServiceSeeder
 
         foreach (var src in dataset.Customers)
         {
-            var existing = await db.Customers.FirstOrDefaultAsync(c => c.CustId == src.CustId, cancellationToken);
-            if (existing is null)
+            var exists = await db.Customers.AnyAsync(c => c.CustId == src.CustId, cancellationToken);
+            if (!exists)
             {
                 db.Customers.Add(new Customer
                 {
@@ -76,32 +76,12 @@ public sealed class AccountSeeder(AccountDbContext db) : IServiceSeeder
                     });
                 }
             }
-            else
-            {
-                existing.FirstName = src.FirstName;
-                existing.MiddleName = src.MiddleName;
-                existing.LastName = src.LastName;
-                existing.AddrLine1 = src.AddrLine1;
-                existing.AddrLine2 = src.AddrLine2;
-                existing.AddrLine3 = src.AddrLine3;
-                existing.StateCd = src.StateCd;
-                existing.CountryCd = src.CountryCd;
-                existing.Zip = src.Zip;
-                existing.Phone1 = src.Phone1;
-                existing.Phone2 = src.Phone2;
-                existing.Ssn = src.Ssn;
-                existing.GovtId = src.GovtId;
-                existing.Dob = src.Dob;
-                existing.EftAccountId = src.EftAccountId;
-                existing.PriCardHolderInd = src.PriCardHolderInd;
-                existing.FicoScore = src.FicoScore;
-            }
         }
 
         foreach (var src in dataset.Accounts)
         {
-            var existing = await db.Accounts.FirstOrDefaultAsync(a => a.AcctId == src.AcctId, cancellationToken);
-            if (existing is null)
+            var exists = await db.Accounts.AnyAsync(a => a.AcctId == src.AcctId, cancellationToken);
+            if (!exists)
             {
                 db.Accounts.Add(new Account.Api.Entities.Account
                 {
@@ -131,20 +111,6 @@ public sealed class AccountSeeder(AccountDbContext db) : IServiceSeeder
                         OccurredAt = dataset.SeedTimestamp
                     });
                 }
-            }
-            else
-            {
-                existing.ActiveStatus = src.ActiveStatus;
-                existing.CurrBal = src.CurrBal;
-                existing.CreditLimit = src.CreditLimit;
-                existing.CashCreditLimit = src.CashCreditLimit;
-                existing.OpenDate = src.OpenDate;
-                existing.ExpirationDate = src.ExpirationDate;
-                existing.ReissueDate = src.ReissueDate;
-                existing.CurrCycCredit = src.CurrCycCredit;
-                existing.CurrCycDebit = src.CurrCycDebit;
-                existing.AddrZip = src.AddrZip;
-                existing.GroupId = src.GroupId;
             }
         }
 

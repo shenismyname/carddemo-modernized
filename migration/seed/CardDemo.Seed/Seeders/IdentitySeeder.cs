@@ -42,8 +42,8 @@ public sealed class IdentitySeeder(
         foreach (var spec in dataset.Users)
         {
             var userId = spec.UserId.Trim().ToUpperInvariant();
-            var existing = await db.Users.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
-            if (existing is null)
+            var exists = await db.Users.AnyAsync(u => u.UserId == userId, cancellationToken);
+            if (!exists)
             {
                 var user = new User
                 {
@@ -65,16 +65,6 @@ public sealed class IdentitySeeder(
                     {
                         OccurredAt = dataset.SeedTimestamp
                     });
-                }
-            }
-            else
-            {
-                existing.FirstName = spec.FirstName;
-                existing.LastName = spec.LastName;
-                existing.UserType = char.ToUpperInvariant(spec.UserType);
-                if (string.IsNullOrWhiteSpace(existing.PasswordHash))
-                {
-                    existing.PasswordHash = passwordHasher.HashPassword(existing, password);
                 }
             }
         }

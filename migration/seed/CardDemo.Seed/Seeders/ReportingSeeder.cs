@@ -45,9 +45,8 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
         foreach (var evt in dataset.ToIdentityUserCreatedEvents())
         {
             var userId = evt.UserId.Trim().ToUpperInvariant();
-            var occurredAt = evt.OccurredAt.ToUniversalTime();
-            var existing = await db.DimUsers.FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);
-            if (existing is null)
+            var exists = await db.DimUsers.AnyAsync(u => u.UserId == userId, cancellationToken);
+            if (!exists)
             {
                 db.DimUsers.Add(new DimUser
                 {
@@ -56,23 +55,15 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     LastName = evt.LastName.Trim(),
                     UserType = char.ToUpperInvariant(evt.UserType),
                     IsDeleted = false,
-                    UpdatedAt = occurredAt
+                    UpdatedAt = evt.OccurredAt.ToUniversalTime()
                 });
-            }
-            else
-            {
-                existing.FirstName = evt.FirstName.Trim();
-                existing.LastName = evt.LastName.Trim();
-                existing.UserType = char.ToUpperInvariant(evt.UserType);
-                existing.IsDeleted = false;
-                existing.UpdatedAt = occurredAt;
             }
         }
 
         foreach (var evt in dataset.ToCustomerUpsertedEvents())
         {
-            var existing = await db.DimCustomers.FirstOrDefaultAsync(c => c.CustId == evt.CustId, cancellationToken);
-            if (existing is null)
+            var exists = await db.DimCustomers.AnyAsync(c => c.CustId == evt.CustId, cancellationToken);
+            if (!exists)
             {
                 db.DimCustomers.Add(new DimCustomer
                 {
@@ -91,27 +82,12 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     UpdatedAt = evt.OccurredAt.ToUniversalTime()
                 });
             }
-            else
-            {
-                existing.FirstName = evt.FirstName.Trim();
-                existing.MiddleName = evt.MiddleName?.Trim();
-                existing.LastName = evt.LastName.Trim();
-                existing.AddrLine1 = evt.AddrLine1?.Trim();
-                existing.AddrLine2 = evt.AddrLine2?.Trim();
-                existing.AddrLine3 = evt.AddrLine3?.Trim();
-                existing.StateCd = evt.StateCd?.Trim();
-                existing.CountryCd = evt.CountryCd?.Trim();
-                existing.Zip = evt.Zip?.Trim();
-                existing.SsnMasked = evt.SsnMasked?.Trim();
-                existing.FicoScore = evt.FicoScore;
-                existing.UpdatedAt = evt.OccurredAt.ToUniversalTime();
-            }
         }
 
         foreach (var evt in dataset.ToAccountUpsertedEvents())
         {
-            var existing = await db.DimAccounts.FirstOrDefaultAsync(a => a.AcctId == evt.AcctId, cancellationToken);
-            if (existing is null)
+            var exists = await db.DimAccounts.AnyAsync(a => a.AcctId == evt.AcctId, cancellationToken);
+            if (!exists)
             {
                 db.DimAccounts.Add(new DimAccount
                 {
@@ -123,21 +99,14 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     UpdatedAt = evt.OccurredAt.ToUniversalTime()
                 });
             }
-            else
-            {
-                existing.ActiveStatus = char.ToUpperInvariant(evt.Status);
-                existing.CurrBal = evt.CurrBal;
-                existing.CreditLimit = evt.CreditLimit;
-                existing.GroupId = evt.GroupId?.Trim();
-                existing.UpdatedAt = evt.OccurredAt.ToUniversalTime();
-            }
         }
 
+        var insertedCards = new HashSet<string>(StringComparer.Ordinal);
         foreach (var evt in dataset.ToCardUpsertedEvents())
         {
             var cardNum = evt.CardNum.Trim();
-            var existing = await db.DimCards.FirstOrDefaultAsync(c => c.CardNum == cardNum, cancellationToken);
-            if (existing is null)
+            var exists = await db.DimCards.AnyAsync(c => c.CardNum == cardNum, cancellationToken);
+            if (!exists)
             {
                 db.DimCards.Add(new DimCard
                 {
@@ -149,14 +118,7 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     ActiveStatus = char.ToUpperInvariant(evt.Status),
                     UpdatedAt = evt.OccurredAt.ToUniversalTime()
                 });
-            }
-            else
-            {
-                existing.AcctId = evt.AcctId;
-                existing.EmbossedName = evt.EmbossedName.Trim();
-                existing.ExpirationDate = evt.ExpDate;
-                existing.ActiveStatus = char.ToUpperInvariant(evt.Status);
-                existing.UpdatedAt = evt.OccurredAt.ToUniversalTime();
+                insertedCards.Add(cardNum);
             }
         }
 
@@ -176,7 +138,7 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     UpdatedAt = evt.OccurredAt.ToUniversalTime()
                 });
             }
-            else
+            else if (insertedCards.Contains(cardNum) || existing.CustId is null)
             {
                 existing.AcctId = evt.AcctId;
                 existing.CustId = evt.CustId;
@@ -198,8 +160,8 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
             var typeCd = evt.TypeCd.Trim();
             cardCustMap.TryGetValue(cardNum, out var custId);
 
-            var existing = await db.FactTransactions.FirstOrDefaultAsync(f => f.TranId == tranId, cancellationToken);
-            if (existing is null)
+            var exists = await db.FactTransactions.AnyAsync(f => f.TranId == tranId, cancellationToken);
+            if (!exists)
             {
                 db.FactTransactions.Add(new FactTransaction
                 {
@@ -218,21 +180,6 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     EventSource = "transaction.posted"
                 });
             }
-            else
-            {
-                existing.TypeCd = typeCd;
-                existing.CatCd = evt.CatCd;
-                existing.Amt = evt.Amt;
-                existing.CardNum = cardNum;
-                existing.AcctId = evt.AcctId;
-                existing.CustId = custId ?? existing.CustId;
-                existing.MerchantId = evt.MerchantId;
-                existing.MerchantName = evt.MerchantName?.Trim();
-                existing.MerchantCity = evt.MerchantCity?.Trim();
-                existing.MerchantZip = evt.MerchantZip?.Trim();
-                existing.OrigTs = evt.OrigTs.ToUniversalTime();
-                existing.EventSource = "transaction.posted";
-            }
         }
 
         var acctPrimaryCardMap = allDimCards
@@ -244,8 +191,8 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
             var tranId = evt.TranId.Trim();
             acctPrimaryCardMap.TryGetValue(evt.AcctId, out var primaryCard);
 
-            var existing = await db.FactTransactions.FirstOrDefaultAsync(f => f.TranId == tranId, cancellationToken);
-            if (existing is null)
+            var exists = await db.FactTransactions.AnyAsync(f => f.TranId == tranId, cancellationToken);
+            if (!exists)
             {
                 db.FactTransactions.Add(new FactTransaction
                 {
@@ -260,18 +207,6 @@ public sealed class ReportingSeeder(ReportingDbContext db) : IServiceSeeder
                     OrigTs = evt.PaidTs.ToUniversalTime(),
                     EventSource = "payment.billpaid"
                 });
-            }
-            else
-            {
-                existing.TypeCd = PaymentBillPaidConsumer.PaymentTypeCode;
-                existing.CatCd = PaymentBillPaidConsumer.ElectronicPaymentCategoryCode;
-                existing.Amt = evt.Amount;
-                existing.CardNum ??= primaryCard?.CardNum;
-                existing.AcctId = evt.AcctId;
-                existing.CustId ??= primaryCard?.CustId;
-                existing.MerchantName ??= PaymentBillPaidConsumer.DefaultPaymentMerchantName;
-                existing.OrigTs = evt.PaidTs.ToUniversalTime();
-                existing.EventSource = "payment.billpaid";
             }
         }
 
