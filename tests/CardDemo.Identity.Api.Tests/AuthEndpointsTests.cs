@@ -151,4 +151,20 @@ public sealed class AuthEndpointsTests
         Assert.NotNull(auth);
         Assert.Equal(CardDemoRoles.Admin, auth.User.Role);
     }
+
+    [Theory]
+    [InlineData("TOOLONGID")]
+    [InlineData("OPS.ADM")]
+    [InlineData("BAD/ADM")]
+    public async Task Initializer_RejectsInvalidBootstrapAdminUserId(string invalidUserId)
+    {
+        var bootstrapPass = $"Boot-{Guid.NewGuid():N}";
+        await using var factory = new IdentityWebApplicationFactory(new Dictionary<string, string?>
+        {
+            ["Identity:BootstrapAdmin:UserId"] = invalidUserId,
+            ["Identity:BootstrapAdmin:Password"] = bootstrapPass
+        });
+
+        Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+    }
 }
