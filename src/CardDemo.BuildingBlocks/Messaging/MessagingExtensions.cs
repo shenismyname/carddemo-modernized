@@ -36,15 +36,24 @@ public static class MessagingServiceCollectionExtensions
     public static IServiceCollection AddCardDemoMessaging(
         this IServiceCollection services,
         IConfiguration configuration,
-        Action<IBusRegistrationConfigurator>? configureBus = null)
+        Action<IBusRegistrationConfigurator>? configureBus = null,
+        string? endpointPrefix = null)
     {
         var rabbitOptions = configuration.GetSection(RabbitMqOptions.SectionName).Get<RabbitMqOptions>()
             ?? new RabbitMqOptions();
 
         services.AddMassTransit(x =>
         {
-            x.SetKebabCaseEndpointNameFormatter();
             configureBus?.Invoke(x);
+
+            if (!string.IsNullOrWhiteSpace(endpointPrefix))
+            {
+                x.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter(endpointPrefix, includeNamespace: false));
+            }
+            else if (!services.Any(d => d.ServiceType == typeof(IEndpointNameFormatter)))
+            {
+                x.SetKebabCaseEndpointNameFormatter();
+            }
 
             x.UsingRabbitMq((context, cfg) =>
             {

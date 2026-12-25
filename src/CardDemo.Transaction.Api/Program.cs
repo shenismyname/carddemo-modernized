@@ -18,7 +18,7 @@ builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
 {
     bus.AddConsumer<CardUpsertedConsumer>();
     bus.AddConsumer<CardXrefUpsertedConsumer>();
-});
+}, endpointPrefix: "transaction");
 builder.Services.AddCardDemoOutboxPublisher<TransactionDbContext>(builder.Configuration);
 builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
