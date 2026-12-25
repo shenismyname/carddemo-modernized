@@ -21,7 +21,7 @@ public sealed class AccountEndpointsTests
     public async Task CreateGetUpdateDelete_Account_PersistsEnqueuesOutboxAndInvalidatesCache()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         var create = new CreateAccountRequest(
             AcctId: 12345678901L,
@@ -116,7 +116,7 @@ public sealed class AccountEndpointsTests
     public async Task GetAccount_ServesFromCacheAside_UntilInvalidated()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         await client.PostAsJsonAsync("/api/accounts", new CreateAccountRequest(
             AcctId: 20000000001L,
@@ -163,7 +163,7 @@ public sealed class AccountEndpointsTests
     public async Task CreateAccount_DuplicateIdAndValidationErrors_ReturnExpectedStatusCodes()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         var invalid = new CreateAccountRequest(
             AcctId: 1L,
@@ -199,7 +199,7 @@ public sealed class AccountEndpointsTests
     public async Task ListAccounts_SupportsFilteringAndPagination()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         for (var i = 1; i <= 3; i++)
         {

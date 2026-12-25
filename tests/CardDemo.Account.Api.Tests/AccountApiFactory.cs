@@ -1,8 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using CardDemo.Account.Api.Data;
 using CardDemo.BuildingBlocks.Outbox;
+using CardDemo.Contracts;
 using MassTransit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,11 +21,14 @@ namespace CardDemo.Account.Api.Tests;
 
 public sealed class AccountApiFactory(string? jwtSigningKey = null) : WebApplicationFactory<Program>
 {
+    public const string DefaultTestSigningKey = "carddemo-phase3-test-signing-key-32bytes!";
+
+    public string SigningKey { get; } = jwtSigningKey ?? DefaultTestSigningKey;
     public string DatabaseName { get; } = $"account-tests-{Guid.NewGuid():N}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("Jwt:SigningKey", jwtSigningKey ?? string.Empty);
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
 
         builder.ConfigureServices(services =>
         {
@@ -47,6 +52,14 @@ public sealed class AccountApiFactory(string? jwtSigningKey = null) : WebApplica
                 services.Remove(descriptor);
             }
         });
+    }
+
+    public HttpClient CreateAuthenticatedClient(string userId = "ADMIN001", string role = CardDemoRoles.Admin)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateJwt(SigningKey, userId, role));
+        return client;
     }
 
     public static string CreateJwt(string signingKey, string userId, string role)

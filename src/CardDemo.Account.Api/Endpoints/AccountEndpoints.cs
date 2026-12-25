@@ -9,24 +9,18 @@ namespace CardDemo.Account.Api.Endpoints;
 
 public static class AccountEndpoints
 {
-    public static RouteGroupBuilder MapAccountEndpoints(this IEndpointRouteBuilder routes, bool requireAuth)
+    public static RouteGroupBuilder MapAccountEndpoints(this IEndpointRouteBuilder routes)
     {
-        var group = routes.MapGroup("/api/accounts").WithTags("Accounts");
-        if (requireAuth)
-        {
-            group.RequireAuthorization(CardDemoPolicies.AuthenticatedUser);
-        }
+        var group = routes.MapGroup("/api/accounts")
+            .WithTags("Accounts")
+            .RequireAuthorization(CardDemoPolicies.AuthenticatedUser);
 
         group.MapGet("/", ListAccountsAsync);
         group.MapGet("/{id:long}", GetAccountAsync);
         group.MapPost("/", CreateAccountAsync);
         group.MapPut("/{id:long}", UpdateAccountAsync);
-
-        var deleteEndpoint = group.MapDelete("/{id:long}", DeleteAccountAsync);
-        if (requireAuth)
-        {
-            deleteEndpoint.RequireAuthorization(CardDemoPolicies.AdminOnly);
-        }
+        group.MapDelete("/{id:long}", DeleteAccountAsync)
+            .RequireAuthorization(CardDemoPolicies.AdminOnly);
 
         return group;
     }

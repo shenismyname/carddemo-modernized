@@ -18,7 +18,7 @@ public sealed class CustomerEndpointsTests
     public async Task CreateGetUpdateDelete_Customer_MasksSsnAndEnqueuesOutbox()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         var create = new CreateCustomerRequest(
             CustId: 123456789L,
@@ -105,7 +105,7 @@ public sealed class CustomerEndpointsTests
     public async Task CreateCustomer_InvalidFields_ReturnsBadRequest()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         var invalid = new CreateCustomerRequest(
             CustId: 1L,
@@ -135,7 +135,7 @@ public sealed class CustomerEndpointsTests
     public async Task ListCustomers_FiltersByLastNameAndPaginates()
     {
         await using var factory = new AccountApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAuthenticatedClient();
 
         await client.PostAsJsonAsync("/api/customers", new CreateCustomerRequest(
             1L, "John", null, "Smith", null, null, null, null, null, null, null, null, null, null, null, null, null, 700));

@@ -9,8 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var jwtEnabled = !string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]);
-
 builder.Services.AddHealthChecks();
 builder.Services.AddDbContext<AccountDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -23,24 +21,17 @@ builder.Services.AddCardDemoMessaging(builder.Configuration, bus =>
     bus.AddConsumer<AccountUpsertedCacheInvalidationConsumer>();
 });
 builder.Services.AddCardDemoOutboxPublisher<AccountDbContext>(builder.Configuration);
-
-if (jwtEnabled)
-{
-    builder.Services.AddCardDemoJwtAuth(builder.Configuration);
-}
+builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
 var app = builder.Build();
 
-if (jwtEnabled)
-{
-    app.UseAuthentication();
-    app.UseAuthorization();
-}
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "CardDemo.Account.Api", status = "ok" }));
-app.MapAccountEndpoints(requireAuth: jwtEnabled);
-app.MapCustomerEndpoints(requireAuth: jwtEnabled);
+app.MapAccountEndpoints();
+app.MapCustomerEndpoints();
 
 app.Run();
 
