@@ -25,6 +25,15 @@ builder.Services.AddCardDemoJwtAuth(builder.Configuration);
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AccountDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 
