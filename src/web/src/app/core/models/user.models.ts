@@ -4,6 +4,8 @@ export interface UserDto {
   lastName: string;
   userType: 'A' | 'U' | string;
   role: 'Admin' | 'User' | string;
+  isLocked?: boolean;
+  lockoutUntil?: string | null;
 }
 
 export interface CreateUserRequest {
