@@ -38,13 +38,24 @@ public sealed class AccountUpsertedConsumer(
             {
                 AcctId = evt.AcctId,
                 Status = normalizedStatus,
-                GroupId = normalizedGroupId
+                GroupId = normalizedGroupId,
+                LastEventOccurredAt = evt.OccurredAt
             });
         }
-        else
+        else if (!projection.LastEventOccurredAt.HasValue || evt.OccurredAt >= projection.LastEventOccurredAt.Value)
         {
             projection.Status = normalizedStatus;
             projection.GroupId = normalizedGroupId;
+            projection.LastEventOccurredAt = evt.OccurredAt;
+        }
+        else
+        {
+            logger.LogDebug(
+                "Ignoring out-of-order account.account.upserted event {EventId} ({OccurredAt}) for account {AcctId}; latest applied is {Latest}.",
+                evt.EventId,
+                evt.OccurredAt,
+                evt.AcctId,
+                projection.LastEventOccurredAt);
         }
 
         await db.SaveChangesAsync(ct);

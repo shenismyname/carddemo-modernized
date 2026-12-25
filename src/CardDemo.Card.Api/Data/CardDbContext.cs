@@ -61,6 +61,7 @@ public sealed class CardDbContext(DbContextOptions<CardDbContext> options)
                 status.HasColumnType("char(1)");
             }
             b.Property(x => x.GroupId).HasColumnName("group_id").HasMaxLength(10);
+            b.Property(x => x.LastEventOccurredAt).HasColumnName("last_event_occurred_at");
         });
 
         modelBuilder.ConfigureOutboxAndInbox(usePostgresJsonb: isNpgsql);

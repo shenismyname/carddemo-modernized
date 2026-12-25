@@ -82,6 +82,10 @@ namespace CardDemo.Card.Api.Data.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("group_id");
 
+                    b.Property<DateTimeOffset?>("LastEventOccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_event_occurred_at");
+
                     b.Property<char>("Status")
                         .HasColumnType("char(1)")
                         .HasColumnName("status");

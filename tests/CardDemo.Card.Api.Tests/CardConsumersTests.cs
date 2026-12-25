@@ -72,7 +72,23 @@ public sealed class CardConsumersTests
         projection = await db.AccountProjections.SingleAsync(p => p.AcctId == 10000000001L);
         Assert.Equal('N', projection.Status);
         Assert.Equal("GRP02", projection.GroupId);
-        Assert.Equal(2, await db.InboxMessages.CountAsync());
+
+        // Out-of-order older event with a NEW EventId -> must NOT overwrite newer projection
+        var staleEvent = new AccountUpserted(
+            AcctId: 10000000001L,
+            Status: 'Y',
+            CurrBal: 999m,
+            CreditLimit: 5000.00m,
+            GroupId: "STALE")
+        {
+            OccurredAt = updateEvent.OccurredAt.AddSeconds(-10)
+        };
+        await consumer.Consume(CreateConsumeContext(staleEvent));
+
+        projection = await db.AccountProjections.SingleAsync(p => p.AcctId == 10000000001L);
+        Assert.Equal('N', projection.Status);
+        Assert.Equal("GRP02", projection.GroupId);
+        Assert.Equal(3, await db.InboxMessages.CountAsync());
     }
 
     [Fact]
