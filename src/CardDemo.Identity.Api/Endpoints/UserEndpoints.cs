@@ -124,6 +124,7 @@ public static class UserEndpoints
         UpdateUserRequest request,
         IdentityDbContext db,
         IPasswordHasher<User> passwordHasher,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         var validationError = ValidateUpdateRequest(request, out var firstName, out var lastName, out var userType);
@@ -139,13 +140,28 @@ public static class UserEndpoints
             return Results.NotFound(new { message = "User ID not found." });
         }
 
+        var roleChanged = char.ToUpperInvariant(user.UserType) != userType;
+        var passwordChanged = !string.IsNullOrWhiteSpace(request.Password);
+
         user.FirstName = firstName;
         user.LastName = lastName;
         user.UserType = userType;
 
-        if (!string.IsNullOrWhiteSpace(request.Password))
+        if (passwordChanged)
         {
-            user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
+            user.PasswordHash = passwordHasher.HashPassword(user, request.Password!);
+        }
+
+        if (passwordChanged || roleChanged)
+        {
+            var now = timeProvider.GetUtcNow();
+            var activeTokens = await db.RefreshTokens
+                .Where(t => t.UserId == normalized && t.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+            foreach (var token in activeTokens)
+            {
+                token.RevokedAt = now;
+            }
         }
 
         db.EnqueueOutbox(new IdentityUserUpdated(user.UserId, user.FirstName, user.LastName, user.UserType));

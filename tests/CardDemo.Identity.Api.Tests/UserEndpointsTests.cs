@@ -130,4 +130,31 @@ public sealed class UserEndpointsTests
             "USR200", "First", "Last", "TempPass1", "X"));
         Assert.Equal(HttpStatusCode.BadRequest, invalidType.StatusCode);
     }
+
+    [Fact]
+    public async Task PasswordReset_RevokesExistingRefreshTokens()
+    {
+        await using var factory = new IdentityWebApplicationFactory();
+        var adminCred = $"Admin-{Guid.NewGuid():N}";
+        var userCred = $"User-{Guid.NewGuid():N}";
+        await factory.SeedUserAsync("ADMIN001", "Root", "Admin", adminCred, 'A');
+        await factory.SeedUserAsync("USR300", "Ada", "Lovelace", userCred, 'U');
+
+        using var userClient = factory.CreateClient();
+        var userLogin = await userClient.PostAsJsonAsync("/api/auth/login", new LoginRequest("USR300", userCred));
+        var userAuth = await userLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(userAuth);
+
+        using var adminClient = factory.CreateClient();
+        var adminLogin = await adminClient.PostAsJsonAsync("/api/auth/login", new LoginRequest("ADMIN001", adminCred));
+        var adminAuth = await adminLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth!.AccessToken);
+
+        var resetResp = await adminClient.PutAsJsonAsync("/api/users/USR300", new UpdateUserRequest(
+            "Ada", "Lovelace", $"New-{Guid.NewGuid():N}", "U"));
+        Assert.Equal(HttpStatusCode.OK, resetResp.StatusCode);
+
+        var refreshResp = await userClient.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(userAuth.RefreshToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshResp.StatusCode);
+    }
 }
