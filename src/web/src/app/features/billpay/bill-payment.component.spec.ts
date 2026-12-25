@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { BillPaymentComponent } from './bill-payment.component';
 import { StatusMessageService } from '../../core/services/status-message.service';
 
@@ -35,7 +36,13 @@ describe('BillPaymentComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ acctId: '10000000001' }) } } }
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ acctId: '10000000001' }) },
+            paramMap: of(convertToParamMap({ acctId: '10000000001' }))
+          }
+        }
       ]
     }).compileComponents();
 

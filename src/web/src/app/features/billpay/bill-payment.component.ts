@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -125,6 +126,7 @@ import { extractApiError } from '../../shared/api-error.util';
 export class BillPaymentComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
   private readonly accountService = inject(AccountService);
   private readonly paymentService = inject(PaymentService);
@@ -145,11 +147,20 @@ export class BillPaymentComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const paramId = this.route.snapshot.paramMap.get('acctId');
-    if (paramId) {
-      this.lookupForm.controls.acctId.setValue(paramId);
-      this.loadAccount(Number(paramId));
-    }
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const paramId = params.get('acctId');
+      if (paramId) {
+        const parsed = Number(paramId);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          this.lookupForm.controls.acctId.setValue(paramId);
+          this.loadAccount(parsed);
+        }
+      } else {
+        this.lookupForm.controls.acctId.setValue('');
+        this.account.set(null);
+        this.history.set(null);
+      }
+    });
   }
 
   onLookup(): void {
@@ -166,8 +177,12 @@ export class BillPaymentComponent implements OnInit {
     }
 
     this.status.clear();
-    this.router.navigate(['/billpay', acctId]);
-    this.loadAccount(acctId);
+    const currentParam = this.route.snapshot.paramMap.get('acctId');
+    if (currentParam === String(acctId)) {
+      this.loadAccount(acctId);
+    } else {
+      this.router.navigate(['/billpay', acctId]);
+    }
   }
 
   loadAccount(acctId: number): void {
