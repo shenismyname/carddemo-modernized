@@ -25,13 +25,25 @@ public static class BatchEndpoints
     private static async Task<IResult> TriggerStatementGenerationAsync(
         TriggerStatementGenerationRequest request,
         StatementGenerationJob statementJob,
+        TimeProvider timeProvider,
         CancellationToken ct)
     {
-        if (!StatementGenerationJob.TryParsePeriod(request.Period, out _, out _))
+        if (!StatementGenerationJob.TryParsePeriod(request.Period, out var year, out var month))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["period"] = ["'period' must be in YYYY-MM format (e.g. 2026-12)."]
+            });
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var requestedMonth = new DateOnly(year, month, 1);
+        var currentMonth = new DateOnly(now.Year, now.Month, 1);
+        if (requestedMonth >= currentMonth)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["period"] = [$"Billing period '{request.Period}' is still open; statements can only be finalized for closed past months."]
             });
         }
 

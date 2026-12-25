@@ -281,13 +281,20 @@ public sealed class StatementBatchWorkerTests
         using var userClient = factory.CreateAuthenticatedClient("USER0001", CardDemoRoles.User);
         using var adminClient = factory.CreateAuthenticatedClient("ADMIN001", CardDemoRoles.Admin);
 
+        var openPeriod = factory.FixedUtcNow.ToString("yyyy-MM");
+        var closedPeriod = factory.FixedUtcNow.AddMonths(-1).ToString("yyyy-MM");
+
         // Non-admin gets 403
-        var forbidden = await userClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest("2026-12"));
+        var forbidden = await userClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest(closedPeriod));
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 
         // Invalid period returns 400
         var bad = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest("2026-99"));
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        // Open current billing month returns 400 (cannot finalize early)
+        var openMonthRes = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest(openPeriod));
+        Assert.Equal(HttpStatusCode.BadRequest, openMonthRes.StatusCode);
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -295,8 +302,8 @@ public sealed class StatementBatchWorkerTests
             await SeedReadModelsAsync(db);
         }
 
-        // Trigger via Admin
-        var res = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest("2026-12"));
+        // Trigger via Admin for a closed past month
+        var res = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest(closedPeriod));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var body = await res.Content.ReadFromJsonAsync<StatementGenerationResult>();
         Assert.NotNull(body);
@@ -304,7 +311,7 @@ public sealed class StatementBatchWorkerTests
         Assert.Equal(2, body.StatementCount);
 
         // Trigger again -> skipped
-        var res2 = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest("2026-12"));
+        var res2 = await adminClient.PostAsJsonAsync("/api/batch/statements", new TriggerStatementGenerationRequest(closedPeriod));
         Assert.Equal(HttpStatusCode.OK, res2.StatusCode);
         var body2 = await res2.Content.ReadFromJsonAsync<StatementGenerationResult>();
         Assert.NotNull(body2);
