@@ -60,6 +60,23 @@ public sealed class ReportingConsumersTests
         user = await db.DimUsers.SingleAsync();
         Assert.True(user.IsDeleted);
         Assert.Equal(3, await db.InboxMessages.CountAsync());
+
+        // Out-of-order older IdentityUserCreated must NOT resurrect a deleted user
+        var lateCreatedEvt = new IdentityUserCreated("USER0002", "Late", "User", 'U')
+        {
+            OccurredAt = new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero)
+        };
+        var earlierDeliveredDeleteEvt = new IdentityUserDeleted("USER0002")
+        {
+            OccurredAt = new DateTimeOffset(2026, 6, 1, 11, 0, 0, TimeSpan.Zero)
+        };
+
+        await deletedConsumer.Consume(CreateConsumeContext(earlierDeliveredDeleteEvt));
+        await createdConsumer.Consume(CreateConsumeContext(lateCreatedEvt));
+
+        var deletedUser = await db.DimUsers.SingleAsync(u => u.UserId == "USER0002");
+        Assert.True(deletedUser.IsDeleted);
+        Assert.Equal(earlierDeliveredDeleteEvt.OccurredAt, deletedUser.UpdatedAt);
     }
 
     [Fact]

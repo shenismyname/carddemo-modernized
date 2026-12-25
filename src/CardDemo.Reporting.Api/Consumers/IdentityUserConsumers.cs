@@ -29,6 +29,7 @@ public sealed class IdentityUserCreatedConsumer(
         }
 
         var userId = evt.UserId.Trim().ToUpperInvariant();
+        var occurredAt = evt.OccurredAt.ToUniversalTime();
         var user = await db.DimUsers.FirstOrDefaultAsync(u => u.UserId == userId, ct);
         if (user is null)
         {
@@ -39,16 +40,16 @@ public sealed class IdentityUserCreatedConsumer(
                 LastName = evt.LastName.Trim(),
                 UserType = char.ToUpperInvariant(evt.UserType),
                 IsDeleted = false,
-                UpdatedAt = evt.OccurredAt.ToUniversalTime()
+                UpdatedAt = occurredAt
             });
         }
-        else
+        else if (occurredAt >= user.UpdatedAt)
         {
             user.FirstName = evt.FirstName.Trim();
             user.LastName = evt.LastName.Trim();
             user.UserType = char.ToUpperInvariant(evt.UserType);
             user.IsDeleted = false;
-            user.UpdatedAt = evt.OccurredAt.ToUniversalTime();
+            user.UpdatedAt = occurredAt;
         }
 
         await db.SaveChangesAsync(ct);
@@ -82,6 +83,7 @@ public sealed class IdentityUserUpdatedConsumer(
         }
 
         var userId = evt.UserId.Trim().ToUpperInvariant();
+        var occurredAt = evt.OccurredAt.ToUniversalTime();
         var user = await db.DimUsers.FirstOrDefaultAsync(u => u.UserId == userId, ct);
         if (user is null)
         {
@@ -92,15 +94,15 @@ public sealed class IdentityUserUpdatedConsumer(
                 LastName = evt.LastName.Trim(),
                 UserType = char.ToUpperInvariant(evt.UserType),
                 IsDeleted = false,
-                UpdatedAt = evt.OccurredAt.ToUniversalTime()
+                UpdatedAt = occurredAt
             });
         }
-        else
+        else if (occurredAt >= user.UpdatedAt)
         {
             user.FirstName = evt.FirstName.Trim();
             user.LastName = evt.LastName.Trim();
             user.UserType = char.ToUpperInvariant(evt.UserType);
-            user.UpdatedAt = evt.OccurredAt.ToUniversalTime();
+            user.UpdatedAt = occurredAt;
         }
 
         await db.SaveChangesAsync(ct);
@@ -134,6 +136,7 @@ public sealed class IdentityUserDeletedConsumer(
         }
 
         var userId = evt.UserId.Trim().ToUpperInvariant();
+        var occurredAt = evt.OccurredAt.ToUniversalTime();
         var user = await db.DimUsers.FirstOrDefaultAsync(u => u.UserId == userId, ct);
         if (user is null)
         {
@@ -144,13 +147,13 @@ public sealed class IdentityUserDeletedConsumer(
                 LastName = string.Empty,
                 UserType = 'U',
                 IsDeleted = true,
-                UpdatedAt = evt.OccurredAt.ToUniversalTime()
+                UpdatedAt = occurredAt
             });
         }
-        else
+        else if (occurredAt >= user.UpdatedAt)
         {
             user.IsDeleted = true;
-            user.UpdatedAt = evt.OccurredAt.ToUniversalTime();
+            user.UpdatedAt = occurredAt;
         }
 
         await db.SaveChangesAsync(ct);
