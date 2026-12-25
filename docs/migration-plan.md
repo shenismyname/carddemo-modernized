@@ -27,7 +27,7 @@
 | `CardDemo.Identity.Api` | users | `CSUSR01Y.cpy`, `COSGN00C`, `COUSR00C`–`COUSR03C` |
 | `CardDemo.Account.Api` | customers, accounts | `CUSTREC.cpy`, `CVACT01Y.cpy`, `COACTVWC` / `COACTUPC`, `CBACT01C` |
 | `CardDemo.Card.Api` | cards, card_xref | `CVACT02Y.cpy`, `CVACT03Y.cpy`, `COCRDLIC` / `COCRDSLC` / `COCRDUPC` |
-| `CardDemo.Transaction.Api` | transactions, tran_cat_bal, tran_types, tran_categories | `CVTRA05Y.cpy`, `CVTRA01Y.cpy`, `COTRN00C`–`COTRN02C`, `CBTRN01C` |
+| `CardDemo.Transaction.Api` | transactions, tran_cat_bal, tran_types, tran_categories, disclosure_groups | `CVTRA05Y.cpy`, `CVTRA01Y.cpy`, `CVTRA02Y.cpy`, `COTRN00C`–`COTRN02C`, `CBTRN01C` |
 | `CardDemo.Payment.Api` | payments | `COBIL00C` |
 | `CardDemo.Reporting.Api` | denormalized read models, statements | `CORPT00C`, `CBSTM03A` / `CBSTM03B` |
 | `CardDemo.Gateway` | YARP reverse proxy (single SPA entry point) | — |
@@ -207,6 +207,15 @@ CREATE TABLE tran_categories (
     cat_cd       int,
     description  varchar(50),
     PRIMARY KEY (type_cd, cat_cd)
+);
+
+CREATE TABLE disclosure_groups (
+    acct_group_id  varchar(10),
+    tran_type_cd   char(2),
+    tran_cat_cd    int,
+    interest_rate  decimal(6,2),
+    PRIMARY KEY (acct_group_id, tran_type_cd, tran_cat_cd),
+    FOREIGN KEY (tran_type_cd, tran_cat_cd) REFERENCES tran_categories (type_cd, cat_cd)
 );
 
 -- Projection fed by card.card.upserted / card.xref.upserted
