@@ -32,9 +32,11 @@ builder.Services.AddRateLimiter(options =>
     };
     options.AddPolicy("login", httpContext =>
     {
-        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].LastOrDefault();
         var clientIp = !string.IsNullOrWhiteSpace(forwardedFor)
-            ? forwardedFor.Split(',')[0].Trim()
+            ? forwardedFor.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault()
+              ?? httpContext.Connection.RemoteIpAddress?.ToString()
+              ?? "local"
             : httpContext.Connection.RemoteIpAddress?.ToString() ?? "local";
 
         return RateLimitPartition.GetFixedWindowLimiter(
