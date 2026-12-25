@@ -348,15 +348,8 @@ carddemo-modernized/
 
 ## 9. Execution Phases
 
-- [x] 1. Scaffold solution + `CardDemo.Contracts` event DTOs + `CardDemo.BuildingBlocks` + docker-compose infra.
-- [x] 2. Identity service + Angular login / shell / role menus.
-- [x] 3. Account service CRUD + `account.*` events.
-- [x] 4. Card service CRUD + account event projections.
-- [x] 5. Transaction service list / view / add + card projections + `transaction.posted`.
-- [ ] 6. Payment service + `payment.billpaid`.
-- [ ] 7. Reporting service consumers + report endpoint.
-- [ ] 8. Batch workers for posting / interest / statements (replacing JCL `POSTTRAN`, `INTCALC`, `CBSTM03*`).
-- [ ] 9. ETL loaders for CBEXPORT flat files (`app/cpy/CVEXPORT*`, `app/data/`).
-- [ ] 10. Angular screens for all routes via the YARP gateway.
-- [ ] 11. docker-compose E2E verification: create account → card projection → post transaction → balance update, via integration tests and curl against running services.
-- [ ] 12. Frontend Angular major upgrade: upgrade `src/web/` from Angular 19 to the latest supported Angular LTS major version (e.g. Angular 22) and resolve transitive `npm audit` advisories.
+Execution phase tracking has moved to OpenSpec:
+
+- **Current shipped behavior (Phases 1–5)**: [`openspec/specs/`](../openspec/specs/)
+- **Remaining phases (Phases 6–12)**: [`openspec/changes/`](../openspec/changes/) (`phase6-payment`, `phase7-reporting`, `phase8-batch-workers`, `phase9-etl`, `phase10-angular-screens`, `phase11-e2e`, `phase12-angular-upgrade`)
+- **Completed / archived changes**: [`openspec/changes/archive/`](../openspec/changes/archive/)

@@ -1,6 +1,6 @@
 # CardDemo Modernized — Agent & Contributor Rules
 
-Follow `docs/modernization-spec.md` as the source of truth for architecture, schema, events, and execution phases.
+Use `openspec/specs/` as the source of truth for current shipped behavior, `openspec/changes/` for scoped in-progress/planned changes, and `docs/migration-plan.md` as the target architecture and migration plan reference.
 
 ## 1. Architecture Guardrails
 - **Event-only inter-service communication**: Microservices communicate exclusively through RabbitMQ + MassTransit events defined in `src/CardDemo.Contracts/Events/`. Never add synchronous HTTP or gRPC calls between microservices.
@@ -26,7 +26,7 @@ Follow `docs/modernization-spec.md` as the source of truth for architecture, sch
   - `Endpoints/` — Minimal API route groups
   - `Consumers/` — MassTransit event consumers
 - **Naming conventions**:
-  - PostgreSQL DBs, tables, columns: `snake_case` matching `docs/modernization-spec.md` (e.g. `tran_categories`, `type_cd`, `cat_cd`)
+  - PostgreSQL DBs, tables, columns: `snake_case` matching `docs/migration-plan.md` (e.g. `tran_categories`, `type_cd`, `cat_cd`)
   - C# types & properties: `PascalCase`; mark concrete classes/records `sealed`; use `record` for immutable DTOs and events
   - JSON payloads (HTTP & events): `camelCase` (`JsonSerializerDefaults.Web`)
   - Event names: `<domain>.<entity>.<past-tense>` via `[EventType]` (e.g. `transaction.posted`, `account.account.upserted`)
@@ -45,4 +45,13 @@ Follow `docs/modernization-spec.md` as the source of truth for architecture, sch
 - Work on a dedicated feature branch per phase and open a PR against `main`.
 - Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln` before pushing; validate `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config --quiet` when touching Compose files.
 - **PR ruleset enforcement (`Checks before merge`)**: Because this repository is private on GitHub Free, GitHub does not automatically enforce branch rulesets. Before marking any PR ready to merge (or merging), verify that the branch is up to date with `main` and all CI checks in `.github/workflows/ci.yml` pass (`.NET 9 Build & Test`, `Angular Build & Test`, `Docker Compose Validation`). Do not merge a PR with failing or pending checks.
-- When completing an execution phase, mark it `[x]` in Section 9 of `docs/modernization-spec.md` in the same PR.
+- When completing an execution phase, archive the change folder to `openspec/changes/archive/` and merge its deltas into `openspec/specs/` in the same PR (via `npx @fission-ai/openspec archive <change-name>`).
+
+## 5. Spec Workflow (OpenSpec)
+This repository uses OpenSpec (`openspec/config.yaml`, agent skills in `.agents/skills/openspec*`) for spec-driven development:
+- **Scoped work**: Agents MUST work only within their assigned `openspec/changes/<name>/` scope (`proposal.md`, `tasks.md`, and `specs/` deltas). Do not pull unrelated phases into the same branch or PR.
+- **Task tracking**: Mark items complete (`[x]`) in `openspec/changes/<name>/tasks.md` as implementation progresses.
+- **Current state vs. target architecture**:
+  - `openspec/specs/` MUST reflect only current shipped behavior — update it exclusively by archiving completed changes (`openspec archive <name>`), never by pasting unbuilt target features.
+  - `docs/migration-plan.md` is the target architecture and migration plan reference (DDL, event catalog, UI routes) that change proposals cite; it is not the source of truth for current shipped behavior.
+- **Validation**: Run `npx @fission-ai/openspec validate --all --strict --no-interactive` whenever adding or editing specs or changes.
