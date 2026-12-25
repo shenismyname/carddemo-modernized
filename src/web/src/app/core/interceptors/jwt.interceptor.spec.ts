@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { jwtInterceptor } from './jwt.interceptor';
 
 describe('jwtInterceptor', () => {
@@ -87,5 +87,25 @@ describe('jwtInterceptor', () => {
 
     expect(statusCode).toBe(409);
     expect(sessionStorage.getItem('carddemo.session')).not.toBeNull();
+  });
+
+  it('clears session and navigates to /login when refresh fails', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = spyOn(router, 'navigate');
+    let statusCode = 0;
+
+    http.get('/api/auth/me').subscribe({
+      error: err => (statusCode = err.status)
+    });
+
+    const first = httpMock.expectOne('/api/auth/me');
+    first.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    const refreshReq = httpMock.expectOne('/api/auth/refresh');
+    refreshReq.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(statusCode).toBe(401);
+    expect(sessionStorage.getItem('carddemo.session')).toBeNull();
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
   });
 });

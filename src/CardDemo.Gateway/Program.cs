@@ -29,3 +29,5 @@ app.MapHealthChecks("/health");
 app.MapReverseProxy();
 
 app.Run();
+
+public partial class Program;
