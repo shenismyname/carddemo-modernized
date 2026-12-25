@@ -1,3 +1,4 @@
+using System.Data;
 using CardDemo.BuildingBlocks.Outbox;
 using CardDemo.Contracts;
 using CardDemo.Payment.Api.Data;
@@ -75,8 +76,10 @@ public static class PaymentEndpoints
         }
 
         var isRelational = db.Database.IsRelational();
+        // RepeatableRead ensures account_projection and payments reads share a single MVCC snapshot,
+        // preventing a race where AccountUpsertedConsumer confirms a payment and zeroes curr_bal between reads.
         await using var dbTransaction = isRelational
-            ? await db.Database.BeginTransactionAsync(ct)
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
             : null;
 
         var projection = await db.AccountProjections.AsNoTracking()
