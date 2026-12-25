@@ -25,6 +25,23 @@ fi
 
 RESP_BODY=""
 RESP_CODE=""
+CURL_AUTH_CFG=""
+
+cleanup() {
+  if [ -n "${CURL_AUTH_CFG}" ] && [ -f "${CURL_AUTH_CFG}" ]; then
+    rm -f "${CURL_AUTH_CFG}"
+  fi
+}
+trap cleanup EXIT
+
+set_bearer_token() {
+  local token="$1"
+  if [ -z "${CURL_AUTH_CFG}" ]; then
+    CURL_AUTH_CFG="$(mktemp)"
+    chmod 600 "${CURL_AUTH_CFG}"
+  fi
+  printf 'header = "Authorization: Bearer %s"\n' "${token}" > "${CURL_AUTH_CFG}"
+}
 
 http_request() {
   local method="$1"
@@ -32,16 +49,19 @@ http_request() {
   local body="${3:-}"
   local tmp
   tmp="$(mktemp)"
+  chmod 600 "${tmp}"
 
   local args=(-sS -o "${tmp}" -w "%{http_code}" -X "${method}" "${url}")
-  if [ -n "${ACCESS_TOKEN:-}" ]; then
-    args+=(-H "Authorization: Bearer ${ACCESS_TOKEN}")
-  fi
-  if [ -n "${body}" ]; then
-    args+=(-H "Content-Type: application/json" -d "${body}")
+  if [ -n "${CURL_AUTH_CFG}" ] && [ -s "${CURL_AUTH_CFG}" ]; then
+    args+=(-K "${CURL_AUTH_CFG}")
   fi
 
-  RESP_CODE="$(curl "${args[@]}")"
+  if [ -n "${body}" ]; then
+    args+=(-H "Content-Type: application/json" --data-binary @-)
+    RESP_CODE="$(printf '%s' "${body}" | curl "${args[@]}")"
+  else
+    RESP_CODE="$(curl "${args[@]}")"
+  fi
   RESP_BODY="$(cat "${tmp}")"
   rm -f "${tmp}"
 }
@@ -67,10 +87,10 @@ if [ "${CHECK_SERVICE_PORTS}" = "true" ]; then
 fi
 
 echo "==> 2. Authenticating via POST /api/auth/login"
-LOGIN_PAYLOAD="$(jq -nc --arg u "${USER_ID}" --arg p "${PASSWORD}" '{userId: $u, password: $p}')"
+LOGIN_PAYLOAD="$(CARDDEMO_SMOKE_PW="${PASSWORD}" jq -nc --arg u "${USER_ID}" '{userId: $u, password: env.CARDDEMO_SMOKE_PW}')"
 http_request POST "${GATEWAY_URL}/api/auth/login" "${LOGIN_PAYLOAD}"
 assert_status 200 "POST /api/auth/login"
-ACCESS_TOKEN="$(printf '%s' "${RESP_BODY}" | jq -er '.accessToken')"
+set_bearer_token "$(printf '%s' "${RESP_BODY}" | jq -er '.accessToken')"
 
 http_request GET "${GATEWAY_URL}/api/auth/me"
 assert_status 200 "GET /api/auth/me"
