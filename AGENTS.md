@@ -44,4 +44,5 @@ Follow `docs/modernization-spec.md` as the source of truth for architecture, sch
 ## 4. Session & PR Workflow
 - Work on a dedicated feature branch per phase and open a PR against `main`.
 - Run `dotnet build CardDemo.sln` and `dotnet test CardDemo.sln` before pushing; validate `docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example config --quiet` when touching Compose files.
+- **PR ruleset enforcement (`Checks before merge`)**: Because this repository is private on GitHub Free, GitHub does not automatically enforce branch rulesets. Before marking any PR ready to merge (or merging), verify that the branch is up to date with `main` and all CI checks in `.github/workflows/ci.yml` pass (`.NET 9 Build & Test`, `Angular Build & Test`, `Docker Compose Validation`). Do not merge a PR with failing or pending checks.
 - When completing an execution phase, mark it `[x]` in Section 9 of `docs/modernization-spec.md` in the same PR.
