@@ -6,7 +6,6 @@ namespace CardDemo.Card.Api.Dtos;
 public sealed record CardResponse(
     string CardNum,
     long AcctId,
-    short CvvCd,
     string EmbossedName,
     DateOnly ExpirationDate,
     char ActiveStatus)
@@ -14,7 +13,6 @@ public sealed record CardResponse(
     public static CardResponse FromEntity(Entities.Card c) => new(
         c.CardNum,
         c.AcctId,
-        c.CvvCd,
         c.EmbossedName,
         c.ExpirationDate,
         c.ActiveStatus);

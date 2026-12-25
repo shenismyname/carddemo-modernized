@@ -40,10 +40,13 @@ public sealed class CardEndpointsTests
         Assert.NotNull(created);
         Assert.Equal(cardNum, created.CardNum);
         Assert.Equal(50L, created.AcctId);
-        Assert.Equal((short)747, created.CvvCd);
         Assert.Equal("Aniya Von", created.EmbossedName);
         Assert.Equal(new DateOnly(2028, 3, 9), created.ExpirationDate);
         Assert.Equal('Y', created.ActiveStatus);
+
+        // Verify CVV is stored in DB but never exposed in HTTP response payloads
+        var rawGetBody = await (await client.GetAsync($"/api/cards/{cardNum}")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("cvvCd", rawGetBody, StringComparison.OrdinalIgnoreCase);
 
         // Verify Outbox has card.card.upserted and card.xref.upserted
         using (var scope = factory.Services.CreateScope())
@@ -102,7 +105,6 @@ public sealed class CardEndpointsTests
         Assert.Equal("Aniya Updated", updated.EmbossedName);
         Assert.Equal(new DateOnly(2030, 12, 31), updated.ExpirationDate);
         Assert.Equal('N', updated.ActiveStatus);
-        Assert.Equal((short)123, updated.CvvCd);
 
         using (var scope = factory.Services.CreateScope())
         {

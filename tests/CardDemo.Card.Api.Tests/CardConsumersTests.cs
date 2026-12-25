@@ -82,7 +82,7 @@ public sealed class CardConsumersTests
         await using var _ = db;
 
         const string cardNum = "4000123456789012";
-        var cachedDto = new CardResponse(cardNum, 1001L, 123, "Jane Doe", new DateOnly(2028, 12, 31), 'Y');
+        var cachedDto = new CardResponse(cardNum, 1001L, "Jane Doe", new DateOnly(2028, 12, 31), 'Y');
         await cache.SetAsync(CacheKeys.Card(cardNum), cachedDto);
 
         var consumer = new CardUpsertedCacheInvalidationConsumer(
