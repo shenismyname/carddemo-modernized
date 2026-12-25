@@ -119,14 +119,14 @@ public static class AccountEndpoints
         {
             AcctId = acctId,
             ActiveStatus = char.ToUpperInvariant(request.ActiveStatus),
-            CurrBal = request.CurrBal,
-            CreditLimit = request.CreditLimit,
-            CashCreditLimit = request.CashCreditLimit,
+            CurrBal = AccountValidator.RoundMoney(request.CurrBal),
+            CreditLimit = AccountValidator.RoundMoney(request.CreditLimit),
+            CashCreditLimit = AccountValidator.RoundMoney(request.CashCreditLimit),
             OpenDate = request.OpenDate,
             ExpirationDate = request.ExpirationDate,
             ReissueDate = request.ReissueDate,
-            CurrCycCredit = request.CurrCycCredit,
-            CurrCycDebit = request.CurrCycDebit,
+            CurrCycCredit = AccountValidator.RoundMoney(request.CurrCycCredit),
+            CurrCycDebit = AccountValidator.RoundMoney(request.CurrCycDebit),
             AddrZip = NormalizeOptional(request.AddrZip),
             GroupId = NormalizeOptional(request.GroupId)
         };
@@ -168,14 +168,14 @@ public static class AccountEndpoints
         }
 
         account.ActiveStatus = char.ToUpperInvariant(request.ActiveStatus);
-        account.CurrBal = request.CurrBal;
-        account.CreditLimit = request.CreditLimit;
-        account.CashCreditLimit = request.CashCreditLimit;
+        account.CurrBal = AccountValidator.RoundMoney(request.CurrBal);
+        account.CreditLimit = AccountValidator.RoundMoney(request.CreditLimit);
+        account.CashCreditLimit = AccountValidator.RoundMoney(request.CashCreditLimit);
         account.OpenDate = request.OpenDate;
         account.ExpirationDate = request.ExpirationDate;
         account.ReissueDate = request.ReissueDate;
-        account.CurrCycCredit = request.CurrCycCredit;
-        account.CurrCycDebit = request.CurrCycDebit;
+        account.CurrCycCredit = AccountValidator.RoundMoney(request.CurrCycCredit);
+        account.CurrCycDebit = AccountValidator.RoundMoney(request.CurrCycDebit);
         account.AddrZip = NormalizeOptional(request.AddrZip);
         account.GroupId = NormalizeOptional(request.GroupId);
 

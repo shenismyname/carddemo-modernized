@@ -69,6 +69,9 @@ public static class AccountValidator
 {
     public const long MaxAcctId = 99_999_999_999L;
 
+    public static decimal RoundMoney(decimal value) =>
+        decimal.Round(value, 2, MidpointRounding.AwayFromZero);
+
     public static Dictionary<string, string[]> Validate(
         long? acctId,
         char activeStatus,

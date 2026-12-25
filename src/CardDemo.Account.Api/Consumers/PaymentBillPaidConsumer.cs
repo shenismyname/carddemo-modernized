@@ -52,7 +52,8 @@ public sealed class PaymentBillPaidConsumer(
         }
 
         // Matches legacy COBIL00C balance reduction on bill payment.
-        account.CurrBal -= evt.Amount;
+        var amount = AccountValidator.RoundMoney(evt.Amount);
+        account.CurrBal = AccountValidator.RoundMoney(account.CurrBal - amount);
 
         db.EnqueueOutbox(AccountResponse.ToUpsertedEvent(account));
         await db.SaveChangesAsync(ct);

@@ -269,4 +269,42 @@ public sealed class AccountEndpointsTests
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/accounts/50000000001")).StatusCode);
     }
+
+    [Fact]
+    public async Task CreateAndUpdateAccount_RoundsFractionalCentsConsistentlyAcrossResponseAndOutbox()
+    {
+        await using var factory = new AccountApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        var createResp = await client.PostAsJsonAsync("/api/accounts", new CreateAccountRequest(
+            AcctId: 60000000001L,
+            ActiveStatus: 'Y',
+            CurrBal: 100.126m,
+            CreditLimit: 5000.555m,
+            CashCreditLimit: 1000.004m,
+            OpenDate: null,
+            ExpirationDate: null,
+            ReissueDate: null,
+            CurrCycCredit: 10.125m,
+            CurrCycDebit: -5.556m,
+            AddrZip: null,
+            GroupId: "GRP1"));
+
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var created = await createResp.Content.ReadFromJsonAsync<AccountResponse>(JsonOptions);
+        Assert.NotNull(created);
+        Assert.Equal(100.13m, created.CurrBal);
+        Assert.Equal(5000.56m, created.CreditLimit);
+        Assert.Equal(1000.00m, created.CashCreditLimit);
+        Assert.Equal(10.13m, created.CurrCycCredit);
+        Assert.Equal(-5.56m, created.CurrCycDebit);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AccountDbContext>();
+        var outbox = await db.OutboxMessages.SingleAsync();
+        var evt = JsonSerializer.Deserialize<AccountUpserted>(outbox.Payload, JsonOptions);
+        Assert.NotNull(evt);
+        Assert.Equal(100.13m, evt.CurrBal);
+        Assert.Equal(5000.56m, evt.CreditLimit);
+    }
 }

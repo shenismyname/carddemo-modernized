@@ -52,14 +52,15 @@ public sealed class TransactionPostedConsumer(
         }
 
         // Matches legacy CBTRN02C 2800-UPDATE-ACCOUNT-REC balance and cycle bucket rules.
-        account.CurrBal += evt.Amt;
-        if (evt.Amt >= 0)
+        var amount = AccountValidator.RoundMoney(evt.Amt);
+        account.CurrBal = AccountValidator.RoundMoney(account.CurrBal + amount);
+        if (amount >= 0)
         {
-            account.CurrCycCredit += evt.Amt;
+            account.CurrCycCredit = AccountValidator.RoundMoney(account.CurrCycCredit + amount);
         }
         else
         {
-            account.CurrCycDebit += evt.Amt;
+            account.CurrCycDebit = AccountValidator.RoundMoney(account.CurrCycDebit + amount);
         }
 
         db.EnqueueOutbox(AccountResponse.ToUpsertedEvent(account));
